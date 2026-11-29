@@ -73,9 +73,10 @@ Qwen3.8-27B Q3 94.4 / 87.2 / 84.4 score செய்கிறது; வேக�
 Japanese (+1.6) மற்றும் Thai (+1.5) மொழிகளில் முந்துகிறது; Chinese-இல் Qwen 1.4 புள்ளிகள் முன்னிலையில் உள்ளது. இதை முயற்சிக்க:
 `localllm eval --suites translate --langs th,ja,sw` (101 மொழிகள்).
 
-**Windows-இல் என் AMD (அல்லது Intel) GPU-வில் llama.cpp ஏன் மெதுவாக ஓடுகிறது?** Resizable BAR அணைக்கப்பட்டிருந்தால், llama.cpp-இன் Vulkan backend, system RAM-ஆல் ஆதரிக்கப்படும் 256 MB
-host-visible heap-இல் buffers-ஐ வைக்கிறது; இதனால் decode வேகம் 1.7x வரை குறைகிறது. `localllm` உங்களுக்காக `GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM=1`-ஐ அமைக்கிறது
-([llama.cpp#27097](https://github.com/ggml-org/llama.cpp/issues/27097)).
+**Windows-இல் என் AMD (அல்லது Intel) GPU-வில் llama.cpp ஏன் மெதுவாக ஓடுகிறது?** b12171-க்கு முந்தைய llama.cpp-இல் Resizable BAR அணைக்கப்பட்டிருந்தால், அதன் Vulkan backend சிறிய (256 MB)
+host-visible heap-இல் buffers-ஐ வைக்கலாம்; அப்போது decode வேகம் குறைகிறது (எங்கள் சோதனை PC-யில் 1.7x வரை). b12171 முதல், llama.cpp, Resizable BAR அணைக்கப்பட்டிருப்பதைக் கண்டு அந்த heap-ஐத் தானே தவிர்க்கிறது ([llama.cpp#31658](https://github.com/ggml-org/llama.cpp/pull/31658));
+`localllm` அத்தகைய build-ஐயே இயக்குகிறது. உங்கள் சொந்தப் பழைய build-இல் `GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM=1` சில models-ஐ வேகமாக்கும், சிலவற்றை மெதுவாக்கும்
+([llama.cpp#27097](https://github.com/ggml-org/llama.cpp/issues/27097); [அளவீடுகள்](benchmarks.md)).
 
 **Terminal-இல் local LLM-உடன் chat செய்ய முடியுமா?** முடியும்: `localllm chat`. பதில்கள் எழுதப்படும்போதே stream ஆகும், உரையாடல் நினைவில் வைக்கப்படும், `/save` அதை ஒரு கோப்பாகச் சேமிக்கும்,
 `/think` model-இன் சிந்தனையைக் காட்டும், Ctrl+C ஒரு பதிலை நிறுத்தும்.
@@ -192,10 +193,10 @@ Multiple-choice தேர்வுகளில் துல்லியம் (%
    உருவாக்கிய அதே recipe-க்கு 54.2 vs 45.0). Thai அல்லது கலப்பு-மொழி importance matrix அதில் பெரும்பகுதியை மீட்டது (Thai 51-52) - ஆனால் BF16-இலிருந்து உருவாக்கியபோதும், எங்கள் கலப்பு matrix, KL divergence அடிப்படையில் 4 மொழிகளில் 3-இல்
    Unsloth-இன் சொந்த UD-IQ2_S-ஐ விட மோசமாக இருந்தது (கீழே உள்ள அட்டவணை); எனவே அதை வெளியிடவில்லை. ~3.5 bits-இல் matrix எந்த வேறுபாட்டையும் ஏற்படுத்தவில்லை (Thai 64.8 vs 64.6). விவரங்கள்
    [#24](https://github.com/phonology024/make-localllm-easier/issues/24)-இல்.
-3. **Resizable BAR இல்லாத AMD/Intel cards: Vulkan சரிசெய்தல் model-ஐப் பொறுத்தது - எனவே அளந்து பாருங்கள்.**
-   ReBAR off-ஆக உள்ள RX 9070 XT-யில், `GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM=1` Qwen3.8-27B-ஐ (hybrid DeltaNet, ஒவ்வொரு token-க்கும் ஒவ்வொரு layer-க்கும் 3 MB state-ஐ மீண்டும் எழுதுகிறது)
-   1.64x வேகமாக்குகிறது, ஆனால் gemma-4-26B-A4B-ஐ 7-9% *மெதுவாக்குகிறது*. `localllm` இதை ஒவ்வொரு model-க்கும் தனித்தனியாகப் பயன்படுத்துகிறது, மேலும் `localllm tune` உங்கள் PC-யில் இதை அளந்து பார்க்கிறது. குறிப்பு: llama.cpp எந்த மதிப்பையும், `0` கூட, on என்றே எடுத்துக்கொள்கிறது - அதை off செய்ய unset செய்யுங்கள்.
-   [llama.cpp#27097](https://github.com/ggml-org/llama.cpp/issues/27097) பார்க்கவும்.
+3. **Resizable BAR இல்லாத AMD/Intel cards: llama.cpp b12171 அல்லது அதைவிடப் புதியதைப் பயன்படுத்துங்கள்.** அது Resizable BAR அணைக்கப்பட்டிருப்பதைக் கண்டு, சிறிய host-visible heap-ஐத் தவிர்க்கிறது ([llama.cpp#31658](https://github.com/ggml-org/llama.cpp/pull/31658)).
+   ReBAR off-ஆக உள்ள RX 9070 XT-யில், ஒரு commit முந்தைய b12170-உடன் ஒப்பிடும்போது: நான்கு Qwen models-இன் decode 1.5-1.7x வேகம், ஆறு catalog models-லும் நீண்ட prompt வாசிப்பு 3.1-4.8x வேகம், gemma-4 decode 1.5-2.6% மெதுவு. b12171-இல் `GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM=1` எதையும் மாற்றுவதில்லை (2%-க்குள்).
+   பழைய build-களில் அதன் விளைவு model-ஐப் பொறுத்தது: b11476-இல் Qwen decode 1.5-1.7x வேகமானது; gemma-4-26B-A4B decode 12% மெதுவானது, ஆனால் prompt வாசிப்பு 4.6x வேகமானது. llama.cpp எந்த மதிப்பையும், `0` கூட, on என்றே எடுத்துக்கொள்கிறது - off செய்ய unset செய்யுங்கள். b12171-இல் Resizable BAR on ஆக இருப்பது off-ஐ விட வேகமா என்பது இன்னும் அளக்கப்படவில்லை.
+   எல்லா ஓட்டங்களும்: [tools/rebar_results.jsonl](../tools/rebar_results.jsonl). [llama.cpp#27097](https://github.com/ggml-org/llama.cpp/issues/27097) பார்க்கவும்.
 4. **Qwen3.8 GGUF-கள் multi-token-prediction head-உடன் வருகின்றன.** அதைக் கொண்டு 2 tokens draft செய்தால் decode வேகம் இலவசமாக ~40% கூடுகிறது;
    3 draft செய்தால் மெதுவாகிறது.
 5. **புதிய llama.cpp build-இன் முதல் ஓட்டம் மெதுவாக இருக்கும்,** ஏனெனில் GPU driver அதன் shaders-ஐ ஒருமுறை compile செய்கிறது (~15 s).

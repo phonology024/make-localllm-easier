@@ -789,7 +789,8 @@ def _doctor_fix(a) -> list:
     problems = [fix.check_gpu(devs, fix.vulkan_loader_present())]
     if dev:
         tuned = tune.load().get(tune.machine_key(dev["name"], catalog.MODELS[key]["file"], server)) if key else None
-        problems.append(fix.check_small_bar(dev, tune.detect_small_bar(dev["name"]), bool(tuned)))
+        problems.append(fix.check_small_bar(dev, tune.detect_small_bar(dev["name"]), bool(tuned),
+                                            runtime.build_of(server)))
     port = getattr(a, "port", 8080)
     running = chat._get(f"http://127.0.0.1:{port}/localllm/status", timeout=3) is not None
     if not running:                                    # a running localllm already holds the VRAM it needs

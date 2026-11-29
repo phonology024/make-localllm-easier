@@ -10,7 +10,9 @@ steps (#95).
    `tools/smoke_results.jsonl`; a failure means no bump.
 2. **Read the release notes** between the two builds. If anything touches Vulkan, MoE, the KV cache, MTP or the server's
    cache options, the headline numbers need a re-run: `python tools/runner.py tools/runner_rebaseline.json` (set
-   `"llama_cpp"` in the manifest to the new build) and `python tools/measure_footprint.py` for the RAM table.
+   `"llama_cpp"` in the manifest to the new build **and give every job a new `id` that names it**: an id with a result
+   counts as done, and the runner stops if that result is from another build) and `python tools/measure_footprint.py`
+   for the RAM table.
 3. **Pin it.** In `runtime.py` set `LLAMA_BUILD` and replace `LLAMA_SHA256` with the new assets' digests (GitHub lists
    them on the release; `gh release view bNNNNN -R ggml-org/llama.cpp --json assets` prints them). Set `"build"` on
    each catalog model whose numbers were re-measured. Models still carrying the old build show a note in

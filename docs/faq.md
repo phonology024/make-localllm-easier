@@ -30,9 +30,11 @@ Qwen3.8-27B Q3 in Hindi (+4.7), Arabic (+2.9), Japanese (+1.6) and Thai (+1.5); 
 documents written in the language itself (FLORES sentences), one and three at a time. It checks the context `doctor`
 promises, not just whether it fits. Catalog numbers are not measured yet (queued in `tools/runner_longctx.json`).
 
-**Why is llama.cpp slow on my AMD (or Intel) GPU on Windows?** If Resizable BAR is off, llama.cpp's Vulkan backend puts
-buffers in a 256 MB host-visible heap backed by system RAM and decode drops up to 1.7x. `localllm` sets
-`GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM=1` for you ([llama.cpp#27097](https://github.com/ggml-org/llama.cpp/issues/27097)).
+**Why is llama.cpp slow on my AMD (or Intel) GPU on Windows?** With a llama.cpp older than b12171 and Resizable BAR
+off, its Vulkan backend can put buffers in a small (256 MB) host-visible heap, and decoding gets slower (up to 1.7x on our
+test PC). From b12171, llama.cpp sees that Resizable BAR is off and avoids that heap itself ([llama.cpp#31658](https://github.com/ggml-org/llama.cpp/pull/31658));
+`localllm` runs such a build. With an older build of your own, `GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM=1` helps some models
+and slows others ([llama.cpp#27097](https://github.com/ggml-org/llama.cpp/issues/27097); [measurements](benchmarks.md)).
 
 **Can it run a 70B-300B model on a 16 GB GPU?** Not by quantization alone without losing quality: a dense 70B is ~14 GB
 only at 1.58 bit, and our own 2-bit results already cost 8-13 points. The realistic routes are MoE models with the experts
@@ -115,7 +117,7 @@ so attach Arabic documents as DOCX or TXT when you can; DOCX, TXT and MD keep ev
 
 **Does it work offline?** After the first download, yes. Your chats never leave your PC. The only other requests are the update check: two small requests a day to the project website, nothing about you is sent, and it is off with `localllm updates off`.
 
-**Are the downloads checked?** Yes. llama.cpp comes from the build our numbers were measured on (b11476), and every
+**Are the downloads checked?** Yes. llama.cpp comes from one pinned build (b12171), and every
 file (llama.cpp, models, vision projectors, the task router) is downloaded from a pinned commit and checked against a
 SHA-256 stored in the code before it is used. A mismatch deletes the file and stops with the reason.
 `LOCALLLM_LLAMA_BUILD=latest` (or `=bNNNNN`) picks another llama.cpp build, checked against the digest GitHub lists for

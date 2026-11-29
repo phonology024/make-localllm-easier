@@ -1,7 +1,9 @@
 """Fetch an upstream llama.cpp build, list GPUs, and launch llama-server with the settings that measured fastest.
 
 Tuning (each measured on an RX 9070 XT, see README):
-  GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM=1  1.7x decode when Resizable BAR is off (llama.cpp#27097); harmless when on
+  GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM=1  for llama.cpp before b12171 with Resizable BAR off: 1.5-1.7x decode on Qwen
+                                        models, 5-12% slower decode on gemma-4 (llama.cpp#27097). From b12171 it changes
+                                        nothing with Resizable BAR off. With it on: not measured on b12171 yet
   -np 1 -kvu                             single user: one slot, unified KV
   --spec-type draft-mtp --spec-draft-n-max 2   models that ship an MTP head (Qwen3.8): +40% decode
   -fit off, --load-mode none             skip the fit dry-run (~0.6 s) and read weights straight into VRAM
@@ -117,14 +119,17 @@ def build_number(build: str | None) -> int | None:
 # The llama.cpp build every catalog score and speed was measured on. Downloads are checked against these SHA-256s
 # (from the release's own asset digests); LOCALLLM_LLAMA_BUILD=bNNNNN or =latest picks another build, which is
 # checked against the digest GitHub lists for it.
-LLAMA_BUILD = "b11476"
+# From REBAR_AWARE_BUILD on, llama.cpp's Vulkan backend sees that Resizable BAR is off and does by itself what
+# GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM did (llama.cpp#31658, fixes #27097).
+REBAR_AWARE_BUILD = 12171
+LLAMA_BUILD = "b12171"
 LLAMA_SHA256 = {
-    "llama-b11476-bin-win-vulkan-x64.zip": "5c71e7b749697da4a8d46e9ee55486845cbba27c9dfbecb4007f31ba6610d523",
-    "llama-b11476-bin-win-vulkan-arm64.zip": "53659ca6e67dc624c62f6df48f204cd89d9d1ff12a642173ba67235be9ff4bf7",
-    "llama-b11476-bin-ubuntu-vulkan-x64.tar.gz": "5bb4306d7917f33e81efda02e6f791ae6a82e86bee121227a3ab2b4e8e40427f",
-    "llama-b11476-bin-ubuntu-vulkan-arm64.tar.gz": "8dae2f39afee01d3032a101d7c398a6734d6fd9697690d8f93bdce4e3a9efea2",
-    "llama-b11476-bin-macos-arm64.tar.gz": "577634a1b8a59e8dabe02ba10de1e610be0574dfaf1cf3020e6dd42853ed877e",
-    "llama-b11476-bin-macos-x64.tar.gz": "c2a0dfe7622a99fc3279454814045923e99f1cfdddb8f121c5969c5c675fc073",
+    "llama-b12171-bin-win-vulkan-x64.zip": "7eea7857ed52e90bfd638b643b4c852b6b7233cc2b5a7393439ba0f3740295b1",
+    "llama-b12171-bin-win-vulkan-arm64.zip": "bdeaa829c90f51213689e0310f349947f4a0e6af9b585f548c3f26a4b77af4c2",
+    "llama-b12171-bin-ubuntu-vulkan-x64.tar.gz": "b3193de8fb3a45b5bd592e459783558c92553d4d674c81618145f1473f20c4ed",
+    "llama-b12171-bin-ubuntu-vulkan-arm64.tar.gz": "aef3655a666ea75610739dffa50dbccdfd615e5f2a14947776ab9a949e5091e5",
+    "llama-b12171-bin-macos-arm64.tar.gz": "870ef967970fa18bbd31460bc5f7929bbb5f091359d8dc0f58e20133aa4b5fcd",
+    "llama-b12171-bin-macos-x64.tar.gz": "2f5b57435bf30c7d88441ecf119f36a26f3e6b62585379051d91a8da1928dded",
 }
 
 
@@ -328,8 +333,9 @@ SPILL_WARN_GB = 1.5   # Vulkan keeps ~0.5-0.9 GB of host-visible buffers here ev
 
 def server_env(tuned: dict | None = None, vk_fix: bool = True) -> dict:
     """Environment for llama-server. With a `localllm tune` result: exactly the settings that measured faster on this
-    PC. Without one: the small-BAR fix when the catalog says it helps this model (measured on RX 9070 XT: Qwen3.8 1.64x
-    faster, gemma-4 7-9% slower). llama.cpp treats any value of the variable as "on", so "off" means unset."""
+    PC. Without one: the small-BAR variable when the catalog says it helps this model's decode speed (it matters to
+    llama.cpp builds before REBAR_AWARE_BUILD; see above). llama.cpp treats any value of the variable as "on", so
+    "off" means unset."""
     env = {**os.environ}
     if tuned is not None:
         env.pop("GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM", None)

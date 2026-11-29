@@ -2,7 +2,8 @@
 and apply the safe fixes when you agree.
 
   no-gpu         no GPU device: the Vulkan loader is missing, or the driver doesn't expose the card -> CPU only, slow
-  small-bar      Resizable BAR is off (AMD/Intel): llama.cpp's Vulkan buffers land in system RAM -> `localllm tune`
+  small-bar      Resizable BAR is off (AMD/Intel) and llama.cpp is older than b12171, which handles this itself:
+                 Vulkan buffers land in system RAM -> the pinned build, the BIOS setting or `localllm tune`
   vram-busy      other apps hold the VRAM the model needs, so it would spill -> name them; or a model that fits
   ram-low        not enough free RAM for the model's working set -> close apps, keep the lean profile (advice only)
   port-busy      something already listens on the port -> name it; or another port
@@ -136,14 +137,23 @@ def check_gpu(devs: list[dict], loader: bool) -> Problem | None:
                    f"CPU fallback usable: {small} ({catalog.MODELS[small]['gb']} GB).", apply={"model": small})
 
 
-def check_small_bar(dev: dict | None, small_bar: bool | None, tuned: bool) -> Problem | None:
+def check_small_bar(dev: dict | None, small_bar: bool | None, tuned: bool, build: str | None = None) -> Problem | None:
+    """build: the llama.cpp that will run (bNNNNN; None when unknown). From b12171 there is nothing to report: with
+    Resizable BAR off it ran as fast as an older build with the workaround. Whether Resizable BAR on would be faster
+    still has not been measured, so nothing is claimed about it."""
     if not dev or not small_bar or tuned or re.search(r"nvidia|geforce|rtx|gtx", dev["name"], re.I):
         return None
-    return Problem("small-bar", f"Resizable BAR looks off on the {dev['name']}: llama.cpp's Vulkan buffers then sit in "
-                   "system RAM, which makes some models 1.6-2.7x slower.",
-                   "Turn on 'Resizable BAR' / 'Smart Access Memory' (and 'Above 4G decoding') in the BIOS. Without "
-                   "that, `localllm tune` measures whether the Vulkan workaround helps your model and keeps it if it "
-                   "does (a few minutes).", run=["tune"])
+    number = runtime.build_number(build)
+    if number is not None and number >= runtime.REBAR_AWARE_BUILD:
+        return None
+    which = f"llama.cpp {build}" if build else "a llama.cpp of unknown version"
+    return Problem("small-bar", f"Resizable BAR looks off on the {dev['name']} and this is {which}: builds before "
+                   f"b{runtime.REBAR_AWARE_BUILD} then keep Vulkan buffers in system RAM, which can make decoding slower "
+                   "(up to 1.7x on the test PC; 2.7x reported in llama.cpp#27097).",
+                   f"Use b{runtime.REBAR_AWARE_BUILD} or newer (localllm's own llama.cpp is {runtime.LLAMA_BUILD}: unset "
+                   "LOCALLLM_LLAMA_BUILD and LOCALLLM_LLAMA_SERVER), or turn on 'Resizable BAR' / 'Smart Access Memory' "
+                   "(and 'Above 4G decoding') in the BIOS. To stay on this build, `localllm tune` measures whether the "
+                   "workaround helps your model and keeps it if it does (a few minutes).", run=["tune"])
 
 
 def check_vram(dev: dict | None, key: str | None, others: list[tuple[str, float]]) -> Problem | None:

@@ -52,6 +52,25 @@ def done_ids(results: Path) -> set[str]:
     return out
 
 
+def done_elsewhere(results: Path, manifest: dict) -> dict[str, str]:
+    """{job id: build} for jobs of this manifest that already have a result on another llama.cpp build. They would count
+    as done and nothing would be measured, so the run stops instead."""
+    if not results.exists():
+        return {}
+    wanted = {j["id"] for j in manifest["jobs"]}
+    here, other = set(), {}
+    for line in results.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            r = json.loads(line)
+            job = r.get("job", {})
+            if job.get("status") == "ok" and job.get("id") in wanted:
+                if r.get("llama_cpp") in (None, manifest["llama_cpp"]):
+                    here.add(job["id"])
+                else:
+                    other[job["id"]] = r["llama_cpp"]
+    return {i: b for i, b in other.items() if i not in here}
+
+
 def validate(manifest: dict) -> list[str]:
     why = []
     if not manifest.get("llama_cpp"):
@@ -200,6 +219,11 @@ def main() -> None:
     if server.parent.name != build and not os.environ.get("LOCALLLM_LLAMA_SERVER"):
         sys.exit(f"llama-server is {server.parent.name}, the manifest pins {build}: results would not compare. "
                  f"Delete {server.parent} or set LOCALLLM_LLAMA_SERVER to a {build} build.")
+    elsewhere = done_elsewhere(a.results, manifest)
+    if elsewhere:
+        sys.exit(f"these jobs already have results on another build, so they would be skipped and nothing measured on "
+                 f"{build}: " + ", ".join(f"{i} (on {b})" for i, b in sorted(elsewhere.items()))
+                 + f". Give them new ids in the manifest, for example ending in -{build}.")
     finished = done_ids(a.results)
     todo = [j for j in manifest["jobs"] if j["id"] not in finished]
     print(f"{len(todo)} of {len(manifest['jobs'])} jobs to run ({len(manifest['jobs']) - len(todo)} done) on llama.cpp {build}")

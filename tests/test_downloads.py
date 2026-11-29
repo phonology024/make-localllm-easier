@@ -63,8 +63,9 @@ def test_every_catalog_file_is_pinned():
 def test_llama_cpp_asset_digest():
     for name, digest in runtime.LLAMA_SHA256.items():
         assert runtime.LLAMA_BUILD in name and len(digest) == 64
-    assert runtime.expected_sha256({"name": "llama-b11476-bin-win-vulkan-x64.zip", "digest": "sha256:" + "f" * 64}) \
-        == runtime.LLAMA_SHA256["llama-b11476-bin-win-vulkan-x64.zip"]          # the pin wins over the listing
+    pinned = f"llama-{runtime.LLAMA_BUILD}-bin-win-vulkan-x64.zip"
+    assert runtime.expected_sha256({"name": pinned, "digest": "sha256:" + "f" * 64}) \
+        == runtime.LLAMA_SHA256[pinned]                                          # the pin wins over the listing
     assert runtime.expected_sha256({"name": "llama-b2-bin-win-vulkan-x64.zip", "digest": "sha256:" + "ab" * 32}) \
         == "ab" * 32
     assert runtime.expected_sha256({"name": "llama-b2-bin-win-vulkan-x64.zip"}) is None

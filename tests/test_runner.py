@@ -3,6 +3,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import runner  # noqa: E402
 import build_leaderboard  # noqa: E402
@@ -48,6 +50,33 @@ def test_done_ids_skip_finished_and_retry_failed(tmp_path):
     f.write_text(json.dumps({"job": {"id": "a", "status": "ok"}}) + "\n" +
                  json.dumps({"job": {"id": "b", "status": "failed"}}) + "\n")
     assert runner.done_ids(f) == {"a"} and runner.done_ids(tmp_path / "none.jsonl") == set()
+
+
+def test_a_job_done_on_another_build_stops_the_run_instead_of_being_skipped(tmp_path, monkeypatch):
+    """The upgrade guide said to change only the build: every id counted as done and it ran "0 of 3 jobs"."""
+    results = tmp_path / "r.jsonl"
+    results.write_text("".join(json.dumps({"llama_cpp": b, "job": {"id": i, "status": s}}) + "\n" for i, b, s in
+                               (("a", "b1", "ok"), ("b", "b1", "failed"), ("c", "b1", "ok"), ("c", "b2", "ok"))),
+                       encoding="utf-8")
+    manifest = {"llama_cpp": "b2", "jobs": [{"id": i, "model": "qwen3.8-27b-q3"} for i in "abc"]}
+    assert runner.done_elsewhere(results, manifest) == {"a": "b1"}
+    assert runner.done_elsewhere(results, {**manifest, "llama_cpp": "b1"}) == {}
+    assert runner.done_elsewhere(tmp_path / "none.jsonl", manifest) == {}
+    path = tmp_path / "m.json"
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    monkeypatch.setattr(runner.runtime, "find_server", lambda: tmp_path / "b2" / "llama-server")
+    monkeypatch.setattr(sys, "argv", ["runner.py", str(path), "--results", str(results), "--dry-run"])
+    monkeypatch.setenv("LOCALLLM_LLAMA_BUILD", "b2")        # main() sets it when unset: put it back afterwards
+    with pytest.raises(SystemExit) as stop:
+        runner.main()
+    assert "a (on b1)" in str(stop.value) and "new ids" in str(stop.value)
+
+
+def test_the_rebaseline_manifest_would_measure_on_its_own_build():
+    here = Path(runner.__file__)
+    manifest = json.loads(here.with_name("runner_rebaseline.json").read_text(encoding="utf-8"))
+    assert manifest["llama_cpp"] == runner.runtime.LLAMA_BUILD
+    assert all(j["id"].endswith("-" + manifest["llama_cpp"]) for j in manifest["jobs"])
 
 
 def test_example_manifest_is_valid():

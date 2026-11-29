@@ -2,7 +2,8 @@
 
   small-BAR detection   AMD/Intel cards with Resizable BAR off expose a tiny DEVICE_LOCAL|HOST_VISIBLE heap; llama.cpp's
                         Vulkan buffers then land in system RAM (1.7x slower decode on RX 9070 XT, 2.7x on RX 7900 XTX,
-                        llama.cpp#27097). Set GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM=1 there, confirmed by an A/B run.
+                        llama.cpp#27097). Set GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM=1 there, confirmed by an A/B run. From llama.cpp b12171
+                        the A/B comes out even (llama.cpp does it itself), so the variable is not kept.
   MTP draft length      keep drafting only where it measures > 1.1x (it is slower on Apple Metal).
   CUDA graphs           GGML_CUDA_GRAPH_OPT=1 on single-GPU NVIDIA (+17-42% reported on RTX 4090/5090), A/B confirmed.
   batch / ubatch        llama-bench sweep for prompt processing.

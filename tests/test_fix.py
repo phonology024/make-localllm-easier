@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from localllm import catalog, cli, fix
+from localllm import catalog, cli, fix, runtime
 
 DEV = {"id": "Vulkan0", "name": "AMD Radeon RX 9070 XT", "total_gb": 15.9, "free_gb": 15.1}
 
@@ -29,14 +29,24 @@ def test_no_gpu_with_vulkan_offers_the_smallest_model():
     assert "sees no GPU" in p.what and p.apply == {"model": small}
 
 
-def test_small_bar_on_the_test_pc_suggests_bios_then_tune():
-    p = fix.check_small_bar(DEV, small_bar=True, tuned=False)
-    assert p.what == ("Resizable BAR looks off on the AMD Radeon RX 9070 XT: llama.cpp's Vulkan buffers then sit in "
-                      "system RAM, which makes some models 1.6-2.7x slower.")
-    assert p.run == ["tune"] and "Resizable BAR" in p.fix
-    assert fix.check_small_bar(DEV, small_bar=True, tuned=True) is None          # tune already measured it
-    assert fix.check_small_bar({**DEV, "name": "NVIDIA GeForce RTX 4090"}, True, False) is None
-    assert fix.check_small_bar(DEV, small_bar=None, tuned=False) is None          # unknown: say nothing
+def test_small_bar_on_an_older_llama_cpp_suggests_the_pin_bios_or_tune():
+    p = fix.check_small_bar(DEV, small_bar=True, tuned=False, build="b11476")
+    assert p.id == "small-bar" and p.run == ["tune"] and "b11476" in p.what and "before b12171" in p.what
+    assert "b12171 or newer" in p.fix and "Resizable BAR" in p.fix and "localllm tune" in p.fix
+    assert "unknown version" in fix.check_small_bar(DEV, True, False, None).what
+    assert fix.check_small_bar(DEV, True, False, "b12170") is not None                 # one commit before the fix
+    assert fix.check_small_bar(DEV, small_bar=True, tuned=True, build="b11476") is None   # tune already measured it
+    assert fix.check_small_bar({**DEV, "name": "NVIDIA GeForce RTX 4090"}, True, False, "b11476") is None
+    assert fix.check_small_bar(DEV, small_bar=None, tuned=False, build="b11476") is None  # unknown: say nothing
+
+
+@pytest.mark.parametrize("build", ["b12171", "b12843", runtime.LLAMA_BUILD])
+def test_from_b12171_doctor_claims_nothing_about_resizable_bar(build):
+    assert fix.check_small_bar(DEV, small_bar=True, tuned=False, build=build) is None
+
+
+def test_the_pinned_build_handles_resizable_bar_itself():
+    assert runtime.build_number(runtime.LLAMA_BUILD) >= runtime.REBAR_AWARE_BUILD
 
 
 def test_vram_taken_by_other_apps_names_them_and_offers_a_model_that_fits(monkeypatch):

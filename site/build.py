@@ -272,8 +272,8 @@ Measured on an RX 9070 XT with 32 GB RAM.</p>
 offline.</p></div>
 <div class="card"><h3>You don't work in English</h3><p>Thai, Japanese, Chinese, Hindi, Arabic, Spanish are measured
 today. Others can be measured with one command.</p></div>
-<div class="card"><h3>You have an AMD or Intel GPU</h3><p>Vulkan builds, and the Windows Resizable BAR fix applied
-where it measured faster.</p></div>
+<div class="card"><h3>You have an AMD or Intel GPU</h3><p>Vulkan builds, on a llama.cpp that handles Windows without
+Resizable BAR itself.</p></div>
 <div class="card"><h3>You build things</h3><p>A local API that existing SDKs already speak, for prototypes, scripts
 and coding agents.</p></div>
 </div>
@@ -348,8 +348,8 @@ from the driver. localllm checks for it after loading and tells you.</p>
 <h2>Speed settings that were measured</h2>
 <ul>
 <li>Multi-token prediction for Qwen3.8 (drafting 2 tokens: about 40% faster; 3 was slower).</li>
-<li>The Vulkan host-visible memory fix for AMD and Intel cards without Resizable BAR, applied per model: 1.64x faster
-on Qwen3.8-27B, 7-9% slower on gemma-4, so it is not on for everything.</li>
+<li>AMD and Intel cards without Resizable BAR: llama.cpp b12171 and newer avoid the slow memory themselves. On an
+RX 9070 XT that made the Qwen models decode 1.5-1.7x faster than the build one commit earlier.</li>
 <li><code>localllm tune</code> measures these on your PC in a few minutes and keeps a setting only if it is at least
 1.1x faster.</li>
 </ul>
@@ -434,7 +434,7 @@ doesn't fit whole can keep some experts in system RAM. Among those, it takes the
 and on a near tie (under 2 points) the faster one. You can override it: <code>localllm --model KEY</code>.</p>
 
 <h2>3. It downloads and checks the files</h2>
-<p>llama.cpp comes from build b11476, the one the numbers were measured on. The model comes from a pinned commit on
+<p>llama.cpp comes from one pinned build, b12171. The model comes from a pinned commit on
 Hugging Face. Each file is checked against a SHA-256 stored in the code. Downloads resume if they stop. Everything goes
 to <code>~/.localllm/</code>. The first time, before the multi-GB model download, it shows what your PC can run and
 asks.</p>
@@ -502,10 +502,10 @@ def uses() -> None:
          "Obsidian and lists anything that would still reach the cloud, such as a cloud embedding model for search.",
          "Chat about your notes with the model on your GPU; <code>--undo</code> puts the plugin's old settings back."),
         ("An AMD or Intel graphics card",
-         "Guides and tools often assume NVIDIA and CUDA. On Windows without Resizable BAR, llama.cpp on Vulkan can be "
-         "up to 1.7x slower.",
-         "localllm uses the Vulkan builds of llama.cpp and applies the host-visible memory fix for models where it "
-         "measured faster. <code>localllm tune</code> checks it on your PC.",
+         "Guides and tools often assume NVIDIA and CUDA. On Windows without Resizable BAR, llama.cpp on Vulkan before "
+         "build b12171 could decode up to 1.7x slower.",
+         "localllm uses the Vulkan builds of llama.cpp, pinned to one that handles this itself. <code>localllm tune</code> "
+         "measures the speed settings on your PC.",
          "Our own test PC is an RX 9070 XT on Windows 11, so this is the setup we know best."),
         ("A PC that is also used for other things",
          "Local models can take most of your RAM and keep the GPU busy, which gets in the way of games and other "
@@ -638,8 +638,8 @@ def start() -> None:
          "<code>localllm doctor</code> to see what sizes fit; smaller models are tracked in "
          f"<a href=\"{GH}/issues/38\">#38</a>."),
         ("It is slower than the numbers here", "Run <code>localllm tune</code>. On Windows, if <code>doctor</code> "
-         "warns that the model spilled into system RAM, close other GPU-heavy apps. On AMD/Intel, check Resizable BAR "
-         "in your BIOS; see <a href=\"/guides/llama-cpp-slow-on-amd-intel-windows/\">this guide</a>."),
+         "warns that the model spilled into system RAM, close other GPU-heavy apps. If you run your own llama.cpp older "
+         "than b12171 on AMD/Intel, see <a href=\"/guides/llama-cpp-slow-on-amd-intel-windows/\">this guide</a>."),
         ("The first answer takes a long time", "The first run of a new llama.cpp build compiles GPU shaders once "
          "(about 15 seconds). Later starts are fast."),
         ("Where are the files?", "<code>~/.localllm/</code>: models, llama.cpp, tune results, saved chats. Delete the "
@@ -914,26 +914,35 @@ and the best measured model for your language.</p>
        f"{Q3['tok_s_9070xt']} tok/s on an RX 9070 XT with {Q3['scores']['en/global']}% on English Global-MMLU-Lite.")])
 
     guide("llama-cpp-slow-on-amd-intel-windows", "Why is llama.cpp slow on my AMD or Intel GPU on Windows?",
-          "Usually Resizable BAR. Without it, llama.cpp's Vulkan backend can put buffers in a small host-visible heap, "
-          "and decode gets up to 1.7x slower. Here is what to check and the fix.", f"""
+          "Often an older llama.cpp with Resizable BAR off: its Vulkan backend can put buffers in a small host-visible "
+          "heap. Builds b12171 and newer avoid it. Here is what to check.", f"""
 <h2>The cause</h2>
-<p>With Resizable BAR off, the GPU exposes only a 256 MB window of its memory to the CPU. llama.cpp's Vulkan backend
-puts some buffers in that host-visible heap, which on these systems is backed by system RAM. Every token then crosses
-the PCIe bus, and decode drops by up to 1.7x (<a href="https://github.com/ggml-org/llama.cpp/issues/27097">llama.cpp#27097</a>).</p>
+<p>With Resizable BAR off, the GPU exposes only a 256 MB window of its memory to the CPU. llama.cpp builds before b12171
+put some buffers in that host-visible heap, and decoding gets slower (up to 1.7x on our test PC; 2.7x was reported in
+<a href="https://github.com/ggml-org/llama.cpp/issues/27097">llama.cpp#27097</a>).</p>
 
-<h2>Fix 1: turn on Resizable BAR</h2>
-<p>In your BIOS/UEFI, enable <b>Above 4G Decoding</b> and <b>Resizable BAR</b> (AMD calls it Smart Access Memory).
-This fixes the cause for every app.</p>
+<h2>Fix 1: update llama.cpp</h2>
+<p>Use build <b>b12171 or newer</b>. It sees that Resizable BAR is off and avoids that heap itself
+(<a href="https://github.com/ggml-org/llama.cpp/pull/31658">llama.cpp#31658</a>). On an RX 9070 XT with Resizable BAR off,
+compared with the build one commit earlier: the Qwen models decoded 1.5-1.7x faster, all six models tested read a long
+prompt 3.1-4.8x faster, and gemma-4 decoded 1.5-2.6% slower.</p>
 
-<h2>Fix 2: the environment variable</h2>
-<p>If you can't change the BIOS, set this before starting llama-server:</p>
+<h2>Fix 2: the environment variable, for older builds</h2>
+<p>If you have to stay on an older build, set this before starting llama-server:</p>
 <pre class="block">set GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM=1</pre>
-<p>But measure it: on an RX 9070 XT with Resizable BAR off it made Qwen3.8-27B <b>1.64x faster</b>, and
-gemma-4-26B-A4B <b>7-9% slower</b>. llama.cpp treats any value, even <code>0</code>, as on, so unset it to turn it off.</p>
+<p>Measure it: on build b11476 it made Qwen models decode <b>1.5-1.7x faster</b>, and gemma-4-26B-A4B decode <b>12%
+slower</b> (while reading prompts 4.6x faster). llama.cpp treats any value, even <code>0</code>, as on, so unset it to turn
+it off. On b12171 with Resizable BAR off it changes nothing.</p>
+
+<h2>Resizable BAR in the BIOS</h2>
+<p>You can turn it on with <b>Above 4G Decoding</b> and <b>Resizable BAR</b> (AMD calls it Smart Access Memory). On older
+builds that removes the cause. Whether it makes b12171 or newer any faster is something we have not measured yet.</p>
 
 <h2>What localllm does</h2>
-<p>It sets the variable only for models where it measured faster, and <code>localllm tune</code> measures it on your
-PC and keeps it only if it is at least 1.1x faster. If you set the variable yourself, localllm leaves it alone.</p>
+<p>It downloads a llama.cpp build that is new enough. If you point it at an older one, it sets the variable only for
+models where it measured faster, <code>localllm tune</code> measures it on your PC and keeps it only if it is at least
+1.1x faster, and <code>localllm doctor --fix</code> tells you. If you set the variable yourself, localllm leaves it
+alone.</p>
 
 <h2>Other things that make it slow</h2>
 <ul>
@@ -944,8 +953,8 @@ gets several times slower. localllm warns when this happens.</li>
 <code>-dev Vulkan0</code>.</li>
 </ul>
 """, [("Why is llama.cpp slow on my AMD GPU on Windows?",
-       "Usually because Resizable BAR is off. llama.cpp's Vulkan backend then uses a 256 MB host-visible heap "
-       "backed by system RAM and decode drops up to 1.7x. Enable Resizable BAR in the BIOS, or set "
+       "Often because the llama.cpp build is older than b12171 and Resizable BAR is off: its Vulkan backend can then "
+       "use a 256 MB host-visible heap and decode slower. Update llama.cpp to b12171 or newer. On an older build, set "
        "GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM=1 and measure whether it helps your model.")])
 
     langs_rows = "".join(
@@ -1174,7 +1183,7 @@ localllm จึงเก็บคะแนนแยกตามภาษา แ�
 <div class="cards">
 <div class="card"><h3>เลือกโมเดลจากผลวัดจริง</h3><p>ทุกโมเดลผ่านข้อสอบหลายภาษาบนเครื่องทดสอบเดียวกัน ไม่ต้องไล่อ่านกระทู้หรือเดาเอง</p></div>
 <div class="card"><h3>ใช้ RAM น้อยลงประมาณ 4 เท่า</h3><p>คุยต่อเนื่อง 30 รอบ ใช้ RAM ราว {RAM_G['localllm_gb']:.1f} GB แทน {RAM_G['default_gb']:.1f} GB ของค่าเริ่มต้น llama.cpp ความเร็วเท่าเดิม</p></div>
-<div class="card"><h3>การ์ด AMD และ Intel</h3><p>ใช้ Vulkan และแก้ปัญหาช้าบน Windows ที่ไม่ได้เปิด Resizable BAR ให้เฉพาะโมเดลที่วัดแล้วเร็วขึ้นจริง</p></div>
+<div class="card"><h3>การ์ด AMD และ Intel</h3><p>ใช้ Vulkan กับ llama.cpp รุ่นที่จัดการ Windows ที่ไม่ได้เปิด Resizable BAR ได้เอง</p></div>
 <div class="card"><h3>ต่อกับแอปที่มีอยู่</h3><p>API ที่ <code>127.0.0.1:8080</code> รองรับรูปแบบ OpenAI, Anthropic, Ollama และ Gemini</p></div>
 </div>
 </div></section>
@@ -1227,8 +1236,8 @@ localllm eval --langs en,th   # วัดคะแนนภาษาไทยข
 ใช้ <code>python -m localllm</code> แทนได้ ผลเหมือนกัน</p></details>
 <details><summary>ขึ้นว่า "no measured model fits this GPU yet"</summary><p>โมเดลที่เล็กที่สุดในตอนนี้ต้องใช้ VRAM ประมาณ
 10 GB รัน <code>localllm doctor</code> เพื่อดูว่าการ์ดของคุณใส่โมเดลขนาดไหนได้</p></details>
-<details><summary>ช้ากว่าตัวเลขบนเว็บ</summary><p>รัน <code>localllm tune</code> ถ้าเป็นการ์ด AMD/Intel บน Windows
-ให้เปิด Resizable BAR ใน BIOS (<a href="/guides/llama-cpp-slow-on-amd-intel-windows/">อ่านเพิ่ม</a>) และถ้า doctor
+<details><summary>ช้ากว่าตัวเลขบนเว็บ</summary><p>รัน <code>localllm tune</code> ถ้าใช้ llama.cpp ของตัวเองที่เก่ากว่า b12171
+กับการ์ด AMD/Intel บน Windows ให้อ่าน<a href="/guides/llama-cpp-slow-on-amd-intel-windows/">คู่มือนี้</a> และถ้า doctor
 เตือนว่าโมเดลล้นไปใช้ RAM ให้ปิดโปรแกรมที่ใช้การ์ดจอหนัก ๆ</p></details>
 <details><summary>ไฟล์อยู่ที่ไหน ลบยังไง</summary><p>ทุกอย่างอยู่ใน <code>~/.localllm/</code> (โมเดล, llama.cpp,
 บทสนทนาที่บันทึก) ลบโฟลเดอร์นี้ก็ลบหมด</p></details>

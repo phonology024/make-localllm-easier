@@ -31,19 +31,28 @@ CHAT = {"messages": [{"role": "user", "content": "What is the capital of France?
         "max_tokens": 16, "temperature": 0, "chat_template_kwargs": {"enable_thinking": False}}
 
 
-def verdict(new: dict, old: dict, tolerance: float) -> list[str]:
-    """Reasons the new build fails for one model; empty = pass. Each dict: loaded, answer, tok_s, spill_gb."""
+def verdict(new: dict, old: dict, tolerance: float, in_ram_by_design_gb: float = 0.0) -> list[str]:
+    """Reasons the new build fails for one model; empty = pass. Each dict: loaded, answer, tok_s, spill_gb.
+    in_ram_by_design_gb: weights the model keeps in system RAM anyway (the catalog's cpu_mapped_gb, e.g. gemma-4 E4B's
+    per-layer embeddings); Windows counts them in the same shared-memory number as a spill."""
     why = []
     if not new.get("loaded"):
         return [f"does not load: {new.get('error', 'unknown error')}"]
     if "paris" not in (new.get("answer") or "").lower():
         why.append(f"wrong or empty answer to the smoke question: {new.get('answer')!r}")
-    if (new.get("spill_gb") or 0) > runtime.SPILL_WARN_GB:
+    if (new.get("spill_gb") or 0) > runtime.SPILL_WARN_GB + in_ram_by_design_gb:
         why.append(f"{new['spill_gb']:.1f} GB spilled into system RAM (pinned build: {old.get('spill_gb') or 0:.1f})")
     if new.get("tok_s") and old.get("tok_s") and new["tok_s"] < old["tok_s"] * (1 - tolerance):
         why.append(f"{new['tok_s']} tok/s vs {old['tok_s']} on the pinned build "
                    f"({100 * (new['tok_s'] / old['tok_s'] - 1):+.0f}%, allowed -{100 * tolerance:.0f}%)")
     return why
+
+
+def in_ram_by_design(key: str) -> float:
+    """GB of this model's weights that live in system RAM even when it fits. Only an amount above the normal limit
+    counts: a smaller one is inside the buffers SPILL_WARN_GB already allows for."""
+    gb = catalog.MODELS[key].get("cpu_mapped_gb", 0.0)
+    return gb if gb > runtime.SPILL_WARN_GB else 0.0
 
 
 def server_for(build: str) -> Path:
@@ -102,7 +111,7 @@ def main() -> None:
     for key in keys:
         old = smoke(pinned, key, dev, _model_path)
         new = smoke(candidate, key, dev, _model_path)
-        why = verdict(new, old, a.tolerance)
+        why = verdict(new, old, a.tolerance, in_ram_by_design(key))
         failed += bool(why)
         rec = {"date": time.strftime("%Y-%m-%d"), "gpu": dev["name"], "model": key, "pinned": runtime.LLAMA_BUILD,
                "candidate": a.build, "old": old, "new": new, "pass": not why, "why": why}
