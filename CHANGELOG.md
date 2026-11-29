@@ -11,6 +11,10 @@
 - For maintainers: `tools/smoke_build.py` no longer fails gemma-4 E4B for the embeddings it keeps in system RAM by
   design; `tools/runner.py` stops, instead of skipping every job, when a manifest's job ids already have results from
   another build; `tools/rebar_ab.py` repeats the Resizable BAR measurements.
+- Windows: downloading llama.cpp (and models, benchmark data and the update check) could stop with
+  `CERTIFICATE_VERIFY_FAILED ... unable to get issuer certificate` on a good server, because Python also reads an old
+  certificate in Windows' intermediate store. localllm now checks the certificate once more against the trusted root
+  certificates only. The certificate is always checked.
 
 ## 0.8.1 (2026-11-23)
 

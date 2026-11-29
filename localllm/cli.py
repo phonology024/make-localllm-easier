@@ -29,7 +29,7 @@ import urllib.request
 import webbrowser
 from pathlib import Path
 
-from . import __version__, catalog, i18n, runtime
+from . import __version__, catalog, i18n, net, runtime
 
 
 def _say(msg: str) -> None:
@@ -55,7 +55,7 @@ def _download(url: str, dest: Path, label: str, timeout: float = 60, sha256: str
     done = tmp.stat().st_size if tmp.exists() else 0
     req = urllib.request.Request(url, headers={"Range": f"bytes={done}-"} if done else {})
     h = hashlib.sha256()
-    with urllib.request.urlopen(req, timeout=timeout) as r:
+    with net.urlopen(req, timeout=timeout) as r:
         done = done if r.status == 206 else 0           # a server that ignores Range sends the whole file again
         if done and sha256:
             with open(tmp, "rb") as f:                   # resumed: hash what is already on disk first

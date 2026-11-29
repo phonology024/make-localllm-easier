@@ -48,6 +48,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from . import net
 from .runtime import HOME
 
 ROWS = "https://datasets-server.huggingface.co/rows?dataset={ds}&config={cfg}&split={split}&offset={off}&length=100"
@@ -150,7 +151,7 @@ def _get_json(url: str, tries: int = 6):
     """datasets-server answers 429/5xx under load: back off and retry rather than lose the run."""
     for i in range(tries):
         try:
-            return json.load(urllib.request.urlopen(url, timeout=120))
+            return json.load(net.urlopen(url, timeout=120))
         except urllib.error.HTTPError as e:
             if e.code not in (429, 500, 502, 503, 504) or i == tries - 1:
                 raise
@@ -187,7 +188,7 @@ def load(suite: str, lang: str, limit: int = 0) -> list[dict]:
             items.append({"q": r["question"], "opts": opts, "ans": "ABCD".index(r["answer"].strip().upper())})
     elif suite == "regional" and lang == "th":
         for s in ["onet", "ic", "tgat", "tpat1", "a_level"]:
-            for line in urllib.request.urlopen(THAIEXAM.format(s=s)).read().decode("utf-8").splitlines():
+            for line in net.urlopen(THAIEXAM.format(s=s)).read().decode("utf-8").splitlines():
                 if line.strip():
                     r = json.loads(line)
                     keys = [c for c in "abcde" if r.get(c)]
@@ -221,7 +222,7 @@ def load(suite: str, lang: str, limit: int = 0) -> list[dict]:
             if not path.exists():
                 raw = (r.get("image") or {}).get("bytes")
                 data = bytes(raw) if isinstance(raw, list) else \
-                    urllib.request.urlopen(r["image_url"], timeout=120).read()     # cell truncated: fetch the photo
+                    net.urlopen(r["image_url"], timeout=120).read()     # cell truncated: fetch the photo
                 path.write_bytes(data)
             refs = sorted({a for a in (r.get("answers") or []) + (r.get("processed_answers") or []) if a})
             items.append({"q": r["question"], "img": path.name, "refs": refs, "lang": lang})

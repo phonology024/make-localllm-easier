@@ -17,9 +17,10 @@ import platform
 import re
 import subprocess
 import tarfile
-import urllib.request
 import zipfile
 from pathlib import Path
+
+from . import net
 
 HOME = Path(os.environ.get("LOCALLLM_HOME", Path.home() / ".localllm"))
 EXE = "llama-server.exe" if os.name == "nt" else "llama-server"
@@ -137,8 +138,8 @@ def _releases(build: str) -> list[dict]:
     api = "https://api.github.com/repos/ggml-org/llama.cpp/releases"
     if build == "latest":
         # "latest" can be a source-only tag (v0.6.0 had no binaries); the binaries ride on the per-build bNNNNN releases
-        return json.load(urllib.request.urlopen(api + "?per_page=10"))
-    return [json.load(urllib.request.urlopen(f"{api}/tags/{build}"))]
+        return json.load(net.urlopen(api + "?per_page=10"))
+    return [json.load(net.urlopen(f"{api}/tags/{build}"))]
 
 
 def expected_sha256(asset: dict) -> str | None:
@@ -167,7 +168,7 @@ def fetch_server() -> Path:
                       if want in a["name"] and a["name"].startswith("llama-"))
     dest = HOME / "llama.cpp" / rel["tag_name"]
     print(f"downloading {asset['name']} ({asset['size'] / 2**20:.0f} MB) ...")
-    data = urllib.request.urlopen(asset["browser_download_url"]).read()
+    data = net.urlopen(asset["browser_download_url"]).read()
     try:
         check_sha256(data, asset["name"], expected_sha256(asset))
     except RuntimeError as e:

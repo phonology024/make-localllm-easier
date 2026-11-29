@@ -16,10 +16,9 @@ import os
 import re
 import threading
 import time
-import urllib.request
 from pathlib import Path
 
-from . import __version__, catalog, runtime
+from . import __version__, catalog, net, runtime
 
 SITE = "https://phonology024.github.io/make-localllm-easier"
 LATEST_URL = f"{SITE}/latest.json"                 # {"version": "0.7.2"}
@@ -89,7 +88,7 @@ def from_v1(entry: dict) -> tuple[str, dict]:
     return entry["id"], m
 
 
-def fetch(opener=urllib.request.urlopen, now: float | None = None, force: bool = False) -> bool:
+def fetch(opener=net.urlopen, now: float | None = None, force: bool = False) -> bool:
     """Ask the website once a day (force: now, for `localllm updates check`); True if requests were made. Failures
     (offline, timeouts, junk, a catalog entry this version can't read) are quiet and keep what was saved before."""
     now = time.time() if now is None else now
