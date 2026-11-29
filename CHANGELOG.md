@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Windows: downloading llama.cpp (and models, benchmark data and the update check) could stop with
+  `CERTIFICATE_VERIFY_FAILED ... unable to get issuer certificate` on a good server, because Python also reads an old
+  certificate in Windows' intermediate store. localllm now checks the certificate once more against the trusted root
+  certificates only. The certificate is always checked.
+
 ## 0.8.1 (2026-11-23)
 
 - Plain `localllm` opened a blank page at http://127.0.0.1:8080: it showed llama-server's web page, the gateway proxied
