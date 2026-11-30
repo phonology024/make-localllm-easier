@@ -1,7 +1,7 @@
 {
  "$schema": "https://phonology024.github.io/make-localllm-easier/catalog/v1/schema.json",
  "catalog_version": 1,
- "catalog_rev": "ae434cf45eaea48d",
+ "catalog_rev": "0423330821a0698d",
  "license": "MIT",
  "source": "https://github.com/phonology024/make-localllm-easier",
  "scores_are": "0-100 from `localllm eval`, keyed language/suite (en/global, th/regional, ...): accuracy in percent, chrF++ for */translate and */summarize",
@@ -43,7 +43,7 @@
    "speed": [
     {
      "hardware": "rx9070xt-windows-vulkan",
-     "llama_cpp": "b11476",
+     "llama_cpp": "b12171",
      "decode_tok_s": 50,
      "confidence": "measured",
      "mtp_draft_tokens": 2
@@ -102,7 +102,7 @@
    "speed": [
     {
      "hardware": "rx9070xt-windows-vulkan",
-     "llama_cpp": "b11476",
+     "llama_cpp": "b12171",
      "decode_tok_s": 90,
      "confidence": "measured",
      "mtp_draft_tokens": 0,
@@ -172,7 +172,7 @@
    "speed": [
     {
      "hardware": "rx9070xt-windows-vulkan",
-     "llama_cpp": "b11476",
+     "llama_cpp": "b12171",
      "decode_tok_s": 40,
      "confidence": "measured",
      "mtp_draft_tokens": 0

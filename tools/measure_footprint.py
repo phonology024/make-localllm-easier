@@ -70,6 +70,7 @@ def main() -> None:
     if a.no_vk_fix:
         env.pop("GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM", None)
     proc = subprocess.Popen([a.server, *args], env=env, stdout=log, stderr=subprocess.STDOUT)
+    runtime.kill_with_parent(proc)          # a run that is stopped must not leave a server holding the GPU
     url = f"http://127.0.0.1:{port}"
     for _ in range(600):
         try:
@@ -98,7 +99,7 @@ def main() -> None:
               f"{rows[-1]['tok_s']} tok/s", flush=True)
     proc.terminate()
     gen_cpu = rows[-1]["cpu_s"] - idle["cpu_s"]
-    res = {"label": a.label, "model": Path(a.model).name, "args": args[6:], "loaded": loaded, "idle_cpu_pct": idle_cpu_pct,
+    res = {"label": a.label, "llama_cpp": runtime.build_of(Path(a.server)), "model": Path(a.model).name, "args": args[6:], "loaded": loaded, "idle_cpu_pct": idle_cpu_pct,
            "final": rows[-1], "max_private_gb": max(r["private_gb"] for r in rows),
            "cpu_s_per_turn": gen_cpu / a.turns, "turns": rows}
     with open(Path(__file__).with_name("footprint_results.jsonl"), "a", encoding="utf-8") as f:
