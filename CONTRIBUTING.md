@@ -36,13 +36,22 @@ python -m pytest -q tests
 The tests don't need a GPU or a model download; they run on Windows, Linux and macOS in CI.
 
 - Look for [`good first issue`](https://github.com/phonology024/make-localllm-easier/labels/good%20first%20issue) or
-  [`help wanted`](https://github.com/phonology024/make-localllm-easier/labels/help%20wanted). Comment on the issue
+  [`help wanted`](https://github.com/phonology024/make-localllm-easier/labels/help%20wanted), or pick an idea from
+  [Discussions → Ideas](https://github.com/phonology024/make-localllm-easier/discussions/categories/ideas). Comment on the issue
   before you start so two people don't do the same work.
 - `localllm/` uses the standard library only. Optional tools under `tools/` may use numpy, gguf or matplotlib.
 - Keep it short: small functions, comments that say *why*, no new dependencies without asking.
 - A change to a number in the README or docs/ needs the measurement behind it (GPU, RAM, OS, llama.cpp build, command).
   `tests/test_readme.py` checks the `doctor` sample and the RAM table against the code and `tools/*.jsonl`.
 - Anything in [docs/stability.md](docs/stability.md) can't be removed without the deprecation steps there.
+
+## Research ideas
+
+Research and measurement ideas start in
+[Discussions → Ideas](https://github.com/phonology024/make-localllm-easier/discussions/categories/ideas), not as
+issues. When someone takes one on, it becomes an issue with a clear next step and a "done when". We keep at most 10
+issues open, so the issue list shows what is actually being worked on. Results from your hardware still go through
+`localllm report` (section 1).
 
 ## 3. Translations
 
