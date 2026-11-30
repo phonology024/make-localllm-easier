@@ -54,3 +54,17 @@ def test_the_published_runs_support_what_the_docs_say_about_b12171():
     g26 = "gemma4-26b-a4b-qat"
     assert 0.87 < ratio(g26, "decode", ("b11476", 0), ("b11476", 1)) < 0.885
     assert 4.55 < ratio(g26, "prompt_tps", ("b11476", 0), ("b11476", 1)) < 4.65
+
+
+def test_cpu_load_is_a_percentage_from_the_processor_times(monkeypatch):
+    readings = iter([(100.0, 1000.0), (130.0, 1100.0)])             # of 100 new units of time, 30 were idle
+    monkeypatch.setattr(rebar_ab, "_cpu_times", lambda: next(readings))
+    assert rebar_ab.cpu_load(0) == 70.0
+    monkeypatch.setattr(rebar_ab, "_cpu_times", lambda: None)
+    assert rebar_ab.cpu_load(0) is None
+
+
+def test_this_computer_reports_a_cpu_load():
+    load = rebar_ab.cpu_load(0.5)
+    assert load is None or 0 <= load <= 100
+

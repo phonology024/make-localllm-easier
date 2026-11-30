@@ -6,8 +6,10 @@
 One repetition loads every model once on every (build, variable off/on), in an order that rotates with the repetition
 number, so neither drift nor "the first run of a build compiles shaders" favours one. Run repetitions 0, 1 and 2 and use
 the medians. Per load: one warm-up answer, two decode answers (the prompts of tools/runner.decode_speed) and one long
-prompt for prompt-reading speed, without the prompt cache. Each line records whether Resizable BAR looked off and the
-driver, so runs from before and after a BIOS change stay apart. Close other GPU programs first. The builds must already
+prompt for prompt-reading speed, without the prompt cache. Each line records whether Resizable BAR looked off, the
+driver and how busy the CPU was just before the server started, so runs from before and after a BIOS change stay apart
+and a disturbed run can be seen. Close other GPU programs and wait for an idle CPU first: with other programs using about
+half of it, decoding and prompt reading here were measured much slower. The builds must already
 be unpacked under LOCALLLM_HOME (localllm downloads the one in LOCALLLM_LLAMA_BUILD on first use).
 """
 from __future__ import annotations
@@ -64,6 +66,31 @@ def medians(lines: list[str]) -> list[dict]:
             for k, v in sorted(runs.items(), key=lambda kv: (str(kv[0][0]), kv[0][1], kv[0][2], kv[0][3]))]
 
 
+def _cpu_times() -> tuple[float, float] | None:
+    """(idle, total) processor time since boot, all cores together; None where it is not known."""
+    if os.name == "nt":
+        import ctypes
+        idle, kernel, user = (ctypes.c_ulonglong() for _ in range(3))
+        if not ctypes.windll.kernel32.GetSystemTimes(ctypes.byref(idle), ctypes.byref(kernel), ctypes.byref(user)):
+            return None
+        return float(idle.value), float(kernel.value + user.value)          # kernel time includes idle time
+    try:
+        fields = [float(v) for v in Path("/proc/stat").read_text(encoding="ascii").split("\n", 1)[0].split()[1:9]]
+    except (OSError, ValueError):
+        return None
+    return fields[3] + fields[4], sum(fields)                               # idle + iowait
+
+
+def cpu_load(seconds: float = 5.0) -> float | None:
+    """Percent of the whole processor in use over the next `seconds`."""
+    before = _cpu_times()
+    time.sleep(seconds)
+    after = _cpu_times()
+    if not before or not after or after[1] <= before[1]:
+        return None
+    return round(min(100.0, max(0.0, 100 * (1 - (after[0] - before[0]) / (after[1] - before[1])))), 1)
+
+
 def ask(url: str, prompt: str, n: int) -> dict:
     body = {"messages": [{"role": "user", "content": prompt}], "max_tokens": n, "temperature": 0, "cache_prompt": False,
             "chat_template_kwargs": {"enable_thinking": False}}
@@ -81,50 +108,65 @@ def server(build: str) -> Path:
     return found
 
 
-def run(rep: int, keys: list[str], builds: list[str], results: Path = RESULTS) -> None:
+def measure(exe: Path, key: str, build: str, var: bool, rep: int, dev: dict, state: dict) -> dict:
+    """One load of one model on one build. Never raises: a failure is a field of the returned line."""
     from localllm.cli import _model_path
-    exes = {b: server(b) for b in builds}
-    dev = runtime.best_device(runtime.devices(exes[builds[0]]))
-    state = {"gpu": dev["name"], "small_bar": tune.detect_small_bar(dev["name"]), "driver": report.driver()}
     url = f"http://127.0.0.1:{runner.PORT}"
+    env = {k: v for k, v in os.environ.items() if k != VAR}
+    if var:
+        env[VAR] = "1"
+    args = runtime.server_args(_model_path(key), dev["id"], runner.PORT, catalog.MIN_CTX, catalog.MODELS[key]["mtp"])
+    rec = {"date": time.strftime("%Y-%m-%d"), **state, "rep": rep, "model": key, "build": build, "var": var,
+           "cpu_before_pct": cpu_load()}
+    start = time.time()
+    proc = subprocess.Popen([str(exe), *args], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+    runtime.kill_with_parent(proc)          # a run that is stopped must not leave a server on the port
+    try:
+        runner.wait_up(proc, url)
+        rec["load_s"] = round(time.time() - start, 1)
+        ask(url, "Warm up.", 160)
+        speeds = [ask(url, p, 160)["predicted_per_second"] for p in
+                  ("Write a short paragraph about the ocean and the moon.",
+                   "Explain in a few sentences how a bicycle stays upright.")]
+        rec["decode"] = round(sum(speeds) / len(speeds), 2)
+        timings = ask(url, long_prompt(rep), 4)
+        rec["prompt_tps"] = round(timings["prompt_per_second"], 1)
+        rec["prompt_n"] = timings["prompt_n"]
+        memory = runtime.process_memory(proc.pid)
+        for name in ("vram_gb", "spill_gb"):
+            rec[name] = None if memory[name] is None else round(memory[name], 2)
+    except Exception as e:  # noqa: BLE001 - one failed load is a line in the results, the rest still run
+        rec["error"] = f"{type(e).__name__}: {e}"
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(30)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+    return rec
+
+
+def machine(exe: Path) -> tuple[dict, dict]:
+    """(the device, what each line records about this PC)."""
+    dev = runtime.best_device(runtime.devices(exe))
+    return dev, {"gpu": dev["name"], "small_bar": tune.detect_small_bar(dev["name"]), "driver": report.driver()}
+
+
+def show(rec: dict) -> str:
+    return (f"rep {rec['rep']} {rec['model']:20} {rec['build']} var={int(rec['var'])}  decode {rec.get('decode')}  "
+            f"prompt {rec.get('prompt_tps')}  spill {rec.get('spill_gb')}  CPU before {rec.get('cpu_before_pct')}%  "
+            f"{rec.get('error', '')}")
+
+
+def run(rep: int, keys: list[str], builds: list[str], results: Path = RESULTS) -> None:
+    exes = {b: server(b) for b in builds}
+    dev, state = machine(exes[builds[0]])
     for key in keys:
         for build, var in order(builds, rep):
-            env = {k: v for k, v in os.environ.items() if k != VAR}
-            if var:
-                env[VAR] = "1"
-            args = runtime.server_args(_model_path(key), dev["id"], runner.PORT, catalog.MIN_CTX,
-                                       catalog.MODELS[key]["mtp"])
-            rec = {"date": time.strftime("%Y-%m-%d"), **state, "rep": rep, "model": key, "build": build, "var": var}
-            start = time.time()
-            proc = subprocess.Popen([str(exes[build]), *args], env=env, stdout=subprocess.DEVNULL,
-                                    stderr=subprocess.STDOUT)
-            runtime.kill_with_parent(proc)          # a run that is stopped must not leave a server on the port
-            try:
-                runner.wait_up(proc, url)
-                rec["load_s"] = round(time.time() - start, 1)
-                ask(url, "Warm up.", 160)
-                speeds = [ask(url, p, 160)["predicted_per_second"] for p in
-                          ("Write a short paragraph about the ocean and the moon.",
-                           "Explain in a few sentences how a bicycle stays upright.")]
-                rec["decode"] = round(sum(speeds) / len(speeds), 2)
-                timings = ask(url, long_prompt(rep), 4)
-                rec["prompt_tps"] = round(timings["prompt_per_second"], 1)
-                rec["prompt_n"] = timings["prompt_n"]
-                memory = runtime.process_memory(proc.pid)
-                for name in ("vram_gb", "spill_gb"):
-                    rec[name] = None if memory[name] is None else round(memory[name], 2)
-            except Exception as e:  # noqa: BLE001 - one failed load is a line in the results, the rest still run
-                rec["error"] = f"{type(e).__name__}: {e}"
-            finally:
-                proc.terminate()
-                try:
-                    proc.wait(30)
-                except subprocess.TimeoutExpired:
-                    proc.kill()
+            rec = measure(exes[build], key, build, var, rep, dev, state)
             with open(results, "a", encoding="utf-8") as f:
                 f.write(json.dumps(rec) + "\n")
-            print(f"rep {rep} {key:20} {build} var={int(var)}  decode {rec.get('decode')}  "
-                  f"prompt {rec.get('prompt_tps')}  spill {rec.get('spill_gb')}  {rec.get('error', '')}", flush=True)
+            print(show(rec), flush=True)
             time.sleep(2)
 
 
