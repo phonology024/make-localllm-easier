@@ -259,7 +259,7 @@ Hermes, OpenCode, Claude Code, Codex, Aider or Obsidian.</p></div>
 <h2>4x less RAM in a long chat</h2>
 <p class="muted">Same 30-turn chat, same model, same speed. The difference is cache sizing: llama-server's defaults
 keep an 8 GiB prompt cache and 32 conversation checkpoints in system RAM, so memory keeps growing while you talk.
-Measured on an RX 9070 XT with 32 GB RAM.</p>
+Measured on our test PC (RX 9070 XT, 32 GB RAM); 32 GB is not a requirement.</p>
 <p class="small"><a href="/guides/how-much-ram-does-a-local-llm-need/">How much RAM does a local LLM need?</a></p>
 </div>
 <div>{ram_bars()}</div>
@@ -634,9 +634,9 @@ def start() -> None:
          "to PATH\"), then use <code>python -m pip install make-localllm-easier</code>."),
         ("<code>localllm</code> is not found after installing", "pip put it in a folder that is not on your PATH. "
          "<code>python -m localllm</code> works the same."),
-        ("\"no measured model fits this GPU yet\"", "The catalog's smallest model needs about 10 GB of VRAM. Run "
-         "<code>localllm doctor</code> to see what sizes fit; smaller models are tracked in "
-         f"<a href=\"{GH}/issues/38\">#38</a>."),
+        ("\"no measured model fits this GPU yet\"", f"The catalog's smallest model needs about {catalog.min_vram_gb()} GB "
+         "of VRAM (a 6 GB card). Run <code>localllm doctor</code> to see what sizes fit. With no GPU at all, "
+         "<code>localllm doctor --fix</code> says why and can set a small model for the CPU (slow)."),
         ("It is slower than the numbers here", "Run <code>localllm tune</code>. On Windows, if <code>doctor</code> "
          "warns that the model spilled into system RAM, close other GPU-heavy apps. On AMD/Intel, check Resizable BAR "
          "in your BIOS; see <a href=\"/guides/llama-cpp-slow-on-amd-intel-windows/\">this guide</a>."),
@@ -995,7 +995,7 @@ localllm eval --suites translate --langs sw,vi</pre>
           f"one user. With llama-server's defaults it grows to about {RAM_Q['default_gb']:.0f} GB in a long chat.",
           f"""
 <h2>Measured: a 30-turn chat</h2>
-<p>Same model, same questions, RX 9070 XT, 32 GB RAM. System RAM used by the server after the 30th turn:</p>
+<p>Same model, same questions, on our test PC (RX 9070 XT, 32 GB RAM). System RAM used by the server after the 30th turn:</p>
 {ram_bars()}
 <p style="margin-top:16px">Speed was the same in both runs ({RAM_Q['localllm_tok_s']} tok/s for Qwen3.8, ~85 for
 gemma-4).</p>
@@ -1226,7 +1226,7 @@ localllm eval --langs en,th   # วัดคะแนนภาษาไทยข
 <details><summary>พิมพ์ <code>localllm</code> แล้วไม่เจอคำสั่ง</summary><p>pip ติดตั้งไว้ในโฟลเดอร์ที่ไม่อยู่ใน PATH
 ใช้ <code>python -m localllm</code> แทนได้ ผลเหมือนกัน</p></details>
 <details><summary>ขึ้นว่า "no measured model fits this GPU yet"</summary><p>โมเดลที่เล็กที่สุดในตอนนี้ต้องใช้ VRAM ประมาณ
-10 GB รัน <code>localllm doctor</code> เพื่อดูว่าการ์ดของคุณใส่โมเดลขนาดไหนได้</p></details>
+{catalog.min_vram_gb()} GB (การ์ด 6 GB) รัน <code>localllm doctor</code> เพื่อดูว่าการ์ดของคุณใส่โมเดลขนาดไหนได้</p></details>
 <details><summary>ช้ากว่าตัวเลขบนเว็บ</summary><p>รัน <code>localllm tune</code> ถ้าเป็นการ์ด AMD/Intel บน Windows
 ให้เปิด Resizable BAR ใน BIOS (<a href="/guides/llama-cpp-slow-on-amd-intel-windows/">อ่านเพิ่ม</a>) และถ้า doctor
 เตือนว่าโมเดลล้นไปใช้ RAM ให้ปิดโปรแกรมที่ใช้การ์ดจอหนัก ๆ</p></details>

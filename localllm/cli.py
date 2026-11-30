@@ -344,7 +344,9 @@ def _start(key: str | None, port: int, ctx: int | None, models: str | None = Non
                 f"http://127.0.0.1:{port}")
     key = key or (catalog.pick(dev["total_gb"], system_language(), ram_free) if dev else None)
     if not key:
-        sys.exit("[localllm] no measured model fits this GPU yet (need >= 10 GB VRAM). See `localllm list`.")
+        sys.exit("[localllm] no GPU found: `localllm doctor --fix` says why and can set a small model for the CPU"
+                 if not dev else "[localllm] no measured model fits this GPU yet (the smallest needs "
+                 f"~{catalog.min_vram_gb()} GB VRAM). See `localllm doctor`.")
     if swappable:                   # the first run's starter: it moves to the best model when that is downloaded (#128)
         from . import gateway, hotswap
         sw = hotswap.Switchable(key, lambda k: _launch(k, server, dev, ctx if k == key else None, ram_free, vision,
@@ -688,6 +690,8 @@ def cmd_doctor(_a) -> None:
     key = catalog.pick(vram, lang, ram_avail) if dev else None
     if not key:
         print("\n" + i18n.t("cli_none_fits"))
+        if not dev:
+            print(i18n.t("cli_no_gpu"))
         return
     m = catalog.MODELS[key]
     cpu_moe = catalog.cpu_moe_layers(key, vram, ram_avail) or 0

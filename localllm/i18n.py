@@ -269,6 +269,13 @@ STRINGS: dict[str, dict[str, str]] = {
                       "hi": "इस GPU पर चलने वाला कोई मापा गया मॉडल अभी नहीं है। `localllm list` चलाएँ या `localllm eval` से मापने में मदद करें।",
                       "es": "Aún no hay ningún modelo medido que quepa en esta GPU. Ejecuta `localllm list` o ayuda midiendo uno (`localllm eval`).",
                       "ar": "لا يوجد بعد نموذج مُقاس يتسع لهذه البطاقة. شغّل `localllm list` أو ساعد بقياس نموذج (`localllm eval`)."},
+    "cli_no_gpu": {"en": "No GPU was found. `localllm doctor --fix` says why and can set a small model for the CPU (slow).",
+                   "th": "ไม่พบ GPU `localllm doctor --fix` จะบอกสาเหตุ และตั้งโมเดลเล็กให้รันบน CPU ได้ (ช้า)",
+                   "ja": "GPU が見つかりません。`localllm doctor --fix` が原因を示し、CPU 用の小さなモデルを設定できます（低速）。",
+                   "zh": "没有找到 GPU。`localllm doctor --fix` 会说明原因，并可设置一个在 CPU 上运行的小模型（较慢）。",
+                   "hi": "कोई GPU नहीं मिला। `localllm doctor --fix` कारण बताता है और CPU के लिए एक छोटा मॉडल सेट कर सकता है (धीमा)।",
+                   "es": "No se encontró ninguna GPU. `localllm doctor --fix` explica por qué y puede fijar un modelo pequeño para la CPU (lento).",
+                   "ar": "لم يُعثر على بطاقة رسوميات. يشرح `localllm doctor --fix` السبب ويمكنه ضبط نموذج صغير للمعالج (بطيء)."},
     "cli_first_run_ask": {
         "en": "download {start} ({sgb} GB) now to chat in about a minute, and {best} ({bgb} GB, the best model for this PC) in the background? (s = only {start})",
         "th": "ดาวน์โหลด {start} ({sgb} GB) ตอนนี้เพื่อเริ่มแชทได้ในราว 1 นาที และ {best} ({bgb} GB โมเดลที่ดีที่สุดสำหรับเครื่องนี้) อยู่เบื้องหลังไหม? (s = เฉพาะ {start})",
