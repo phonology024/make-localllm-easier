@@ -17,26 +17,36 @@ Every release ships a before/after number measured on real hardware (one headlin
 Guiding principle (borrowed from how the Elysia web framework cut memory): **don't load, don't copy, don't run what
 isn't used** - skip unused model parts, share instead of duplicating caches, and specialise the launch per machine once.
 
-## Priorities (October 2026)
-Rule: at most **3 measurement items in flight** at a time (one test PC, one maintainer). Order is by "cheap and unlocks
-the rest" first. Nothing here is a promise of dates.
+## Priorities (December 2026)
+Rule: at most **10 open issues**, each with a clear next step, and at most **3 measurement items in flight** (one test
+PC, one maintainer). Research and measurement ideas live in
+[Discussions → Ideas](https://github.com/phonology024/make-localllm-easier/discussions/categories/ideas) until someone
+takes one on. Nothing here is a promise of dates.
 
-**P0 - reach and unblock**
-1. (#81) README GIF, (#46) one-click install without Python, (#92) verify downloads
-2. (#73, #74) leaderboard data + website, (#94) success metrics
-3. (#75) `localllm connect` (OpenCode, Claude Code, Codex, Aider, Cline, Hermes)
-4. (#91) measurement runner (it makes every later item cheaper)
+**Now (the open issues)**
+1. (#182) README: what hardware it actually needs
+2. (#181) Qwen telemetry: what is actually true
+3. (#111) `localllm doctor --fix`: each first-run failure reproduced on real hardware
+4. (#110) `localllm import`: tested on a real Ollama + LM Studio install
+5. (#106) Submit the winget manifest and Homebrew formula
+6. (#174) connect: Cline live check, Codex on Windows with its own sandbox
+7. (#178) Chat with files: Arabic PDF word order (bidi)
+8. (#115) Voice input, and (#180) whisper-cli built in our own release workflow
+9. (#184) Keep this list focused
 
-**P1 - the answer to the big question, and the baselines it needs**
-5. (#49) KV cache comparison incl. TurboQuant, with (#93) the long-context suite
-6. (#82) measure a ~120B MoE on this PC (loads at all with 32 GB RAM? tok/s? quality vs the 27B?), (#90) profiles
-7. (#97) cost saver for agents (after #75), (#62, #65) code suites (needed by #85 and #88), (#77) agent workload, (#89) Obsidian connect, (#79) live status, (#95) llama.cpp bump process
+**Parked in Discussions** (each issue was closed as "not planned" with a link to its discussion; content unchanged)
+- Measurements on our PC: KV cache incl. TurboQuant (#49, [D211](https://github.com/phonology024/make-localllm-easier/discussions/211)), long-context numbers (#93, [D200](https://github.com/phonology024/make-localllm-easier/discussions/200)), agent workload (#77, [D207](https://github.com/phonology024/make-localllm-easier/discussions/207)),
+  `--vision` memory (#64, [D209](https://github.com/phonology024/make-localllm-easier/discussions/209)), summarize scores (#114, [D196](https://github.com/phonology024/make-localllm-easier/discussions/196)), code routing (#65, [D208](https://github.com/phonology024/make-localllm-easier/discussions/208)), draft-model decoding (#50, [D210](https://github.com/phonology024/make-localllm-easier/discussions/210))
+- Big models on a small card (0.9): ~120B MoE (#82, [D206](https://github.com/phonology024/make-localllm-easier/discussions/206)), REAP pruning (#83, [D205](https://github.com/phonology024/make-localllm-easier/discussions/205)), SSD expert streaming (#84, [D204](https://github.com/phonology024/make-localllm-easier/discussions/204)),
+  test-time compute (#85, [D203](https://github.com/phonology024/make-localllm-easier/discussions/203)), mixture-of-agents (#87, [D202](https://github.com/phonology024/make-localllm-easier/discussions/202))
+- Agents: harness (#88, [D201](https://github.com/phonology024/make-localllm-easier/discussions/201)), head-to-head benchmark (#96, [D199](https://github.com/phonology024/make-localllm-easier/discussions/199)), cost saver (#97, [D198](https://github.com/phonology024/make-localllm-easier/discussions/198))
+- Compression: 2-bit formats (#25, [D218](https://github.com/phonology024/make-localllm-easier/discussions/218)), LoRA distillation (#26, [D217](https://github.com/phonology024/make-localllm-easier/discussions/217)), vocabulary trimming (#27, [D216](https://github.com/phonology024/make-localllm-easier/discussions/216)), lossless watch-list (#71, [D195](https://github.com/phonology024/make-localllm-easier/discussions/195))
+- Speed and switching: faster load (#10, [D220](https://github.com/phonology024/make-localllm-easier/discussions/220)), sub-second switching (#32, [D214](https://github.com/phonology024/make-localllm-easier/discussions/214)), specialist pool (#29, [D215](https://github.com/phonology024/make-localllm-easier/discussions/215))
+- Hardware we don't have and community data: NVIDIA graph opt (#19, [D219](https://github.com/phonology024/make-localllm-easier/discussions/219)), Apple Silicon (#41, [D212](https://github.com/phonology024/make-localllm-easier/discussions/212)), test lab (#101, [D197](https://github.com/phonology024/make-localllm-easier/discussions/197)),
+  human-written routing set (#40, [D213](https://github.com/phonology024/make-localllm-easier/discussions/213))
 
-**P2 - after the numbers from P1**
-8. (#83) REAP pruning, (#85) test-time compute, (#88) harness ablation, (#96) head-to-head benchmark vs Hermes, (#76) chat workspace
-
-**Parked until a blocker clears:** (#84) SSD streaming (waits for #82/#83 and the upstream PR), (#86), (#87), (#71),
-(#32) sub-second switching, (#29) specialist pool incl. voice
+**Done and closed:** codegen scores (#62, #170), swap prefetch (#63), dense 70B at 2 bit - negative result (#86),
+llmfit/Odysseus comparison and its follow-up list (#164)
 
 ## 1.0 - release 1: a promise, trust, reach (milestone "1.0")
 1.0 is not "everything done"; it is "this part is stable, safe and provable". Research items stay in 1.x.
