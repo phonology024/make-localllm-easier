@@ -348,8 +348,8 @@ from the driver. localllm checks for it after loading and tells you.</p>
 <h2>Speed settings that were measured</h2>
 <ul>
 <li>Multi-token prediction for Qwen3.8 (drafting 2 tokens: about 40% faster; 3 was slower).</li>
-<li>AMD and Intel cards without Resizable BAR: llama.cpp b12171 and newer avoid the slow memory themselves. On an
-RX 9070 XT that made the Qwen models decode 1.5-1.7x faster than the build one commit earlier.</li>
+<li>AMD and Intel cards without Resizable BAR: llama.cpp b12171 and newer stay out of the small host-visible heap
+themselves.</li>
 <li><code>localllm tune</code> measures these on your PC in a few minutes and keeps a setting only if it is at least
 1.1x faster.</li>
 </ul>
@@ -923,16 +923,15 @@ put some buffers in that host-visible heap, and decoding gets slower (up to 1.7x
 
 <h2>Fix 1: update llama.cpp</h2>
 <p>Use build <b>b12171 or newer</b>. It sees that Resizable BAR is off and avoids that heap itself
-(<a href="https://github.com/ggml-org/llama.cpp/pull/31658">llama.cpp#31658</a>). On an RX 9070 XT with Resizable BAR off,
-compared with the build one commit earlier: the Qwen models decoded 1.5-1.7x faster, all six models tested read a long
-prompt 3.1-4.8x faster, and gemma-4 decoded 1.5-2.6% slower.</p>
+(<a href="https://github.com/ggml-org/llama.cpp/pull/31658">llama.cpp#31658</a>). How fast it then is also depends on
+how much of the card's memory other programs hold.</p>
 
 <h2>Fix 2: the environment variable, for older builds</h2>
 <p>If you have to stay on an older build, set this before starting llama-server:</p>
 <pre class="block">set GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM=1</pre>
-<p>Measure it: on build b11476 it made Qwen models decode <b>1.5-1.7x faster</b>, and gemma-4-26B-A4B decode <b>12%
-slower</b> (while reading prompts 4.6x faster). llama.cpp treats any value, even <code>0</code>, as on, so unset it to turn
-it off. On b12171 with Resizable BAR off it changes nothing.</p>
+<p>But measure it: on an RX 9070 XT with Resizable BAR off, builds before b12171 ran Qwen3.8-27B <b>1.64x faster</b>
+with it, and decoded gemma-4-26B-A4B <b>7-9% slower</b>. llama.cpp treats any value, even <code>0</code>, as on, so
+unset it to turn it off. On b12171 with Resizable BAR off it has nothing left to do.</p>
 
 <h2>Resizable BAR in the BIOS</h2>
 <p>You can turn it on with <b>Above 4G Decoding</b> and <b>Resizable BAR</b> (AMD calls it Smart Access Memory). On older

@@ -31,15 +31,15 @@ under 2 points as a tie and picks the faster model.
    mixed matrix was *worse* than Unsloth's own UD-IQ2_S in 3 of 4 languages by KL divergence (table below), so we are not
    publishing it. At ~3.5 bits the matrix made no difference (64.8 vs 64.6 Thai). Details in
    [#24](https://github.com/phonology024/make-localllm-easier/issues/24).
-3. **AMD/Intel cards without Resizable BAR: use llama.cpp b12171 or newer.** It notices that Resizable BAR is off and
-   keeps its buffers out of the small host-visible heap ([llama.cpp#31658](https://github.com/ggml-org/llama.cpp/pull/31658)). On an RX 9070 XT with ReBAR off, against b12170 (the
-   build one commit earlier): decoding the four Qwen models is 1.5-1.7x faster, reading a long prompt 3.1-4.8x faster on
-   all six catalog models, and gemma-4 decodes 1.5-2.6% slower. On b12171, `GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM=1`
-   changes nothing (within 2%). On older builds its effect depends on the model: on b11476 it made Qwen decode 1.5-1.7x
-   faster, and gemma-4-26B-A4B decode 12% slower while reading prompts 4.6x faster. llama.cpp treats any value, even
-   `0`, as on: unset it to turn it off. Whether Resizable BAR on is faster than off on b12171 is not measured yet. Every
-   run: [tools/rebar_results.jsonl](../tools/rebar_results.jsonl), made with `tools/rebar_ab.py` (medians of 3, a few
-   of 2). See [llama.cpp#27097](https://github.com/ggml-org/llama.cpp/issues/27097).
+3. **AMD/Intel cards without Resizable BAR: llama.cpp b12171 handles it itself.** It notices that Resizable BAR is
+   off and keeps its buffers out of the small host-visible heap
+   ([llama.cpp#31658](https://github.com/ggml-org/llama.cpp/pull/31658)), so
+   `GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM=1` has nothing left to do there. No speed figures for b12171 are listed: with
+   Resizable BAR off, they depended on how much of the card's memory other programs held, and Resizable BAR on has
+   not been measured. On older builds the variable's effect depends on the model, so measure it: on b11476 it made
+   Qwen3.8-27B (hybrid DeltaNet, rewrites a 3 MB state per layer per token) 1.64x faster on an RX 9070 XT with
+   ReBAR off, but gemma-4-26B-A4B decode 7-9% *slower*. llama.cpp treats any value, even `0`, as on: unset it to
+   turn it off. See [llama.cpp#27097](https://github.com/ggml-org/llama.cpp/issues/27097).
 4. **Qwen3.8 GGUFs ship a multi-token-prediction head.** Drafting 2 tokens with it adds ~40% decode speed for free;
    drafting 3 is slower.
 5. **The first run of a new llama.cpp build is slow** while the GPU driver compiles its shaders once (~15 s).

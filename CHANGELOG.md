@@ -3,9 +3,8 @@
 ## Unreleased
 
 - llama.cpp is pinned to b12171 (was b11476). It contains the Vulkan fix for cards without Resizable BAR
-  (llama.cpp#31658, fixes #27097). On the test PC (RX 9070 XT, ReBAR off), compared with b11476 as localllm ran it,
-  decode speed changed by -3% to +4% on the six catalog models tested; reading a long prompt got 14-23% faster on the
-  Qwen models and 4.4-5.1x faster on the two gemma-4 models, which ran without the workaround before.
+  (llama.cpp#31658, fixes #27097). No speed figures are given: on the test PC they depended on how much of the
+  card's memory other programs held.
 - The knowledge scores of the three largest models were run again on b12171: all 36 are within their 95% margins of
   the published ones (largest change 2.5 points), so the published numbers stand.
 - `localllm doctor --fix` no longer warns about Resizable BAR on b12171 or newer. On an older llama.cpp of your own it

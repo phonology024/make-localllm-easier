@@ -1,8 +1,8 @@
 """Fetch an upstream llama.cpp build, list GPUs, and launch llama-server with the settings that measured fastest.
 
 Tuning (each measured on an RX 9070 XT, see README):
-  GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM=1  for llama.cpp before b12171 with Resizable BAR off: 1.5-1.7x decode on Qwen
-                                        models, 5-12% slower decode on gemma-4 (llama.cpp#27097). From b12171 it changes
+  GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM=1  for llama.cpp before b12171 with Resizable BAR off: 1.64x decode on
+                                        Qwen3.8, 7-9% slower decode on gemma-4 (llama.cpp#27097). From b12171 it changes
                                         nothing with Resizable BAR off. With it on: not measured on b12171 yet
   -np 1 -kvu                             single user: one slot, unified KV
   --spec-type draft-mtp --spec-draft-n-max 2   models that ship an MTP head (Qwen3.8): +40% decode
