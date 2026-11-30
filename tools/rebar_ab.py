@@ -7,7 +7,7 @@ One repetition loads every model once on every (build, variable off/on), in an o
 number, so neither drift nor "the first run of a build compiles shaders" favours one. Run repetitions 0, 1 and 2 and use
 the medians. Per load: one warm-up answer, two decode answers (the prompts of tools/runner.decode_speed) and one long
 prompt for prompt-reading speed, without the prompt cache. Each line records whether Resizable BAR looked off, the
-driver and how busy the CPU was just before the server started, so runs from before and after a BIOS change stay apart
+driver and how busy the GPU and CPU were just before the server started, so runs from before and after a BIOS change stay apart
 and a disturbed run can be seen. Close other GPU programs and wait for an idle CPU first: with other programs using about
 half of it, decoding and prompt reading here were measured much slower. The builds must already
 be unpacked under LOCALLLM_HOME (localllm downloads the one in LOCALLLM_LLAMA_BUILD on first use).
@@ -91,6 +91,21 @@ def cpu_load(seconds: float = 5.0) -> float | None:
     return round(min(100.0, max(0.0, 100 * (1 - (after[0] - before[0]) / (after[1] - before[1])))), 1)
 
 
+def gpu_load() -> float | None:
+    """Windows: how busy the graphics engines are right now, in percent summed over every process and engine; None
+    where that is not known."""
+    if os.name != "nt":
+        return None
+    script = ("(Get-Counter '\\GPU Engine(*)\\Utilization Percentage' -ErrorAction SilentlyContinue)"
+              ".CounterSamples | Measure-Object CookedValue -Sum | ForEach-Object Sum")
+    try:
+        out = subprocess.run(["powershell", "-NoProfile", "-Command", script], capture_output=True, text=True,
+                             timeout=60)
+        return round(float(out.stdout.strip().replace(",", ".")), 1)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return None
+
+
 def ask(url: str, prompt: str, n: int) -> dict:
     body = {"messages": [{"role": "user", "content": prompt}], "max_tokens": n, "temperature": 0, "cache_prompt": False,
             "chat_template_kwargs": {"enable_thinking": False}}
@@ -117,7 +132,7 @@ def measure(exe: Path, key: str, build: str, var: bool, rep: int, dev: dict, sta
         env[VAR] = "1"
     args = runtime.server_args(_model_path(key), dev["id"], runner.PORT, catalog.MIN_CTX, catalog.MODELS[key]["mtp"])
     rec = {"date": time.strftime("%Y-%m-%d"), **state, "rep": rep, "model": key, "build": build, "var": var,
-           "cpu_before_pct": cpu_load()}
+           "gpu_before_pct": gpu_load(), "cpu_before_pct": cpu_load()}      # the CPU last: reading the GPU costs some
     start = time.time()
     proc = subprocess.Popen([str(exe), *args], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
     runtime.kill_with_parent(proc)          # a run that is stopped must not leave a server on the port
@@ -155,6 +170,7 @@ def machine(exe: Path) -> tuple[dict, dict]:
 def show(rec: dict) -> str:
     return (f"rep {rec['rep']} {rec['model']:20} {rec['build']} var={int(rec['var'])}  decode {rec.get('decode')}  "
             f"prompt {rec.get('prompt_tps')}  spill {rec.get('spill_gb')}  CPU before {rec.get('cpu_before_pct')}%  "
+            f"GPU before {rec.get('gpu_before_pct')}%  "
             f"{rec.get('error', '')}")
 
 
