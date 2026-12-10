@@ -115,6 +115,11 @@ so attach Arabic documents as DOCX or TXT when you can; DOCX, TXT and MD keep ev
 
 **Does it work offline?** After the first download, yes. Your chats never leave your PC. The only other requests are the update check: two small requests a day to the project website, nothing about you is sent, and it is off with `localllm updates off`.
 
+**Do Qwen models send data home?** The model files don't: a GGUF is weights and metadata, not a program, and
+`localllm` sends no telemetry. Qwen Code (the `qwen` coding CLI) is different: it sends usage statistics to Alibaba
+Cloud by default, even when it talks to a model on your PC. `QWEN_USAGE_STATISTICS_ENABLED=false` turns that off.
+What it sends, with links to the source we read: [qwen-telemetry.md](qwen-telemetry.md).
+
 **Are the downloads checked?** Yes. llama.cpp comes from the build our numbers were measured on (b11476), and every
 file (llama.cpp, models, vision projectors, the task router) is downloaded from a pinned commit and checked against a
 SHA-256 stored in the code before it is used. A mismatch deletes the file and stops with the reason.
