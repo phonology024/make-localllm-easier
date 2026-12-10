@@ -157,7 +157,7 @@ def server_stats(server: Path, args: list[str], env: dict, port: int = 18234, po
 
 
 def run(server: Path, model: Path, gpu_name: str, base_args: list[str], mtp_capable: bool, log=print,
-        prefer_energy: bool = False) -> dict:
+        prefer_energy: bool = False, model_file: str | None = None) -> dict:
     """Measure the candidate settings on this PC; keep only clear wins. Returns and caches the chosen settings.
     Energy (GPU board W and J/token, #42) is measured along where this vendor/OS has a power reader. prefer_energy:
     also keep a setting that saves > 15% energy per token at < 5% speed loss."""
@@ -199,7 +199,7 @@ def run(server: Path, model: Path, gpu_name: str, base_args: list[str], mtp_capa
     chosen["tok_s"] = round(base, 1)
     if best.get("j_per_token"):
         chosen["watts"], chosen["j_per_token"] = best["watts"], best["j_per_token"]
-    save(machine_key(gpu_name, model.name, server), chosen)
+    save(machine_key(gpu_name, model_file or model.name, server), chosen)   # catalog name: a reused file may differ
     return chosen
 
 

@@ -12,7 +12,7 @@
   localllm savings          tokens answered locally this month (and $ at the prices you set)
   localllm bugreport        a zip to attach to a bug report (no keys, no user name)
   localllm connect TOOL     point hermes / opencode / claude-code / codex / aider / cline / obsidian at the local endpoint
-  localllm import           reuse models Ollama / LM Studio / Jan already downloaded (dry run; --apply links them)
+  localllm import           reuse models Ollama / LM Studio / Jan already downloaded (dry run; --apply checks and reuses them)
   localllm launch TOOL      start localllm (profile max) + connect + the agent, undo the config when it exits
 """
 from __future__ import annotations
@@ -194,12 +194,14 @@ def confirm(question: str) -> bool:
 
 
 def _have_model(key: str) -> Path | None:
-    """The model's file if it is on disk (LOCALLLM_MODELS folders first, then ~/.localllm/models), else None."""
+    """The model's file if it is on disk (LOCALLLM_MODELS folders first, then ~/.localllm/models, then another app's
+    file that `localllm import --apply` verified and still matches), else None."""
     m = catalog.MODELS[key]
     for d in [*filter(None, os.environ.get("LOCALLLM_MODELS", "").split(os.pathsep)), runtime.HOME / "models"]:
         if (Path(d) / m["file"]).exists():
             return Path(d) / m["file"]
-    return None
+    from . import importer
+    return importer.referenced(key)
 
 
 def _fetch_model(key: str) -> Path:
@@ -455,7 +457,7 @@ def _launch(key: str, server, dev, ctx: int | None, ram_free: float, vision: boo
         _say(f"{key} doesn't fit the GPU whole: keeping the experts of {cpu_moe} layers in system RAM")
     model = _model_path(key)
     from . import tune
-    tuned = tune.load().get(tune.machine_key(dev["name"] if dev else "cpu", model.name, server))
+    tuned = tune.load().get(tune.machine_key(dev["name"] if dev else "cpu", catalog.MODELS[key]["file"], server))
     mtp = (tuned["mtp"] if tuned else catalog.MODELS[key]["mtp"]) if catalog.MODELS[key]["mtp"] else False
     inner = _free_port()   # llama-server listens privately; the gateway on `port` speaks OpenAI/Anthropic/Ollama/Gemini
     args = runtime.server_args(model, dev["id"] if dev else None, inner, ctx, mtp, cpu_moe=cpu_moe, profile=profile)
@@ -492,7 +494,10 @@ def _launch(key: str, server, dev, ctx: int | None, ram_free: float, vision: boo
 def first_run() -> bool:
     """No model downloaded yet (and none in LOCALLLM_MODELS): the first `localllm` shows doctor before anything big."""
     have = list((runtime.HOME / "models").glob("*.gguf")) if (runtime.HOME / "models").exists() else []
-    return not have and not os.environ.get("LOCALLLM_MODELS")
+    if have or os.environ.get("LOCALLLM_MODELS"):
+        return False
+    from . import importer
+    return not any(importer.referenced(k) for k in catalog.MODELS)
 
 
 def _starter_plan(a) -> tuple[str | None, str | None]:
@@ -626,7 +631,7 @@ def cmd_tune(a) -> None:
     i = base.index("--port"); del base[i:i + 2]
     _say(f"tuning {key} on {dev['name']} (a few minutes; each setting is kept only if it is >= 1.1x faster) ...")
     chosen = tune.run(server, model, dev["name"], base, bool(catalog.MODELS[key]["mtp"]), log=lambda s: _say("  " + s),
-                      prefer_energy=getattr(a, "prefer_energy", False))
+                      prefer_energy=getattr(a, "prefer_energy", False), model_file=catalog.MODELS[key]["file"])
     energy = f", {chosen['watts']:.0f} W GPU, {chosen['j_per_token']:.2f} J/token" if chosen.get("j_per_token") else ""
     _say(f"kept: env {chosen['env'] or 'none'}, MTP draft {chosen['mtp'] or 'off'} -> {chosen['tok_s']} tok/s{energy} "
          f"(saved to {tune.CACHE})")
@@ -904,13 +909,18 @@ def cmd_savings(a) -> None:
 
 def cmd_import(a) -> None:
     from . import importer
+    if a.forget:
+        n = importer.forget()
+        print(f"removed {n} path reference(s); the other apps' files are untouched" if n else
+              "no path references to remove")
+        return
     found = importer.scan_ollama() + importer.scan_folders()
     if found:
         _say(f"found {len(found)} GGUF file(s) from other apps; checking them against the catalog "
              "(hashing only files the size of a catalog model) ...")
     rows = importer.plan(importer.match(found, say=lambda m: print(m, flush=True)))
     if a.apply:
-        importer.apply(rows)
+        importer.apply(rows, say=lambda m: print(m, flush=True))
     print(importer.describe(rows, a.apply))
 
 
@@ -1032,7 +1042,9 @@ def build_parser() -> argparse.ArgumentParser:
     sv.add_argument("--label", help="name for those prices, e.g. the model")
     sv.set_defaults(fn=cmd_savings)
     im = sub.add_parser("import", help="reuse models Ollama, LM Studio or Jan already downloaded (hard links, no copy)")
-    im.add_argument("--apply", action="store_true", help="make the links (default: only show what would happen)")
+    im.add_argument("--apply", action="store_true", help="check each file's SHA-256, then hard-link it (same drive) or "
+                    "use it in place (other drive); default: only show what would happen")
+    im.add_argument("--forget", action="store_true", help="stop using other apps' files in place (their files stay)")
     im.set_defaults(fn=cmd_import)
     cn = sub.add_parser("connect", help="point a coding agent at the local endpoint (the old config is backed up)")
     cn.add_argument("tool", choices=["hermes", "opencode", "claude-code", "codex", "aider", "cline", "obsidian"])
