@@ -31,6 +31,27 @@ Or ask your coding agent (Claude Code, Cursor, Codex): paste
 It checks your PC first without changing anything, and asks before each install or download
 ([what it may and may not do](docs/install-for-agents.md)).
 
+## Will it run on my PC?
+
+You need a GPU with **6 GB of VRAM** or more (the smallest model needs ~4.6 GB, *est.*) and **16 GB of RAM** (8 GB is
+untested). 32 GB of RAM is our test PC, not a requirement: while you chat, localllm uses about
+[2.2-2.4 GB of RAM](#less-ram-same-speed).
+
+| GPU memory | RAM | what `localllm` starts (English) | speed on our RX 9070 XT |
+|---|---|---|---|
+| 16 GB | 16 GB | gemma-4-26B-A4B, all on the GPU | [90 tok/s](localllm/catalog.py) |
+| 12 GB | 16 GB | gemma-4-26B-A4B, some experts in RAM | [45 tok/s](docs/how-it-works.md#less-ram-than-running-llamacpp-yourself-02) |
+| 8 GB | 32 GB | gemma-4-26B-A4B, more experts in RAM | [31 tok/s](docs/how-it-works.md#less-ram-than-running-llamacpp-yourself-02) |
+| 8 GB | 16 GB | Qwen3.5-9B | [42 tok/s](docs/benchmarks.md#smaller-cards-and-cpu-only-pcs-38) |
+| 6 GB | 16 GB | Qwen3.5-4B | [78 tok/s](docs/benchmarks.md#smaller-cards-and-cpu-only-pcs-38) |
+| none | 16 GB | nothing by itself; `localllm doctor --fix` can set Qwen3.5-4B on the CPU | [12.8 tok/s](docs/benchmarks.md#smaller-cards-and-cpu-only-pcs-38) (20-thread CPU) |
+
+The speeds were measured on our 16 GB card with the experts in RAM the smaller cards need. Most 6-12 GB cards have
+less memory bandwidth, so expect them to be slower (*est.*: in proportion to bandwidth). The RAM column assumes about
+half of it is free. Your language can change the pick: on 16 GB, Chinese, Japanese and Spanish get Qwen3.8-27B; on
+8-12 GB, Chinese gets Qwen3.5-9B; on 8 GB with 16 GB RAM, Hindi and Arabic get gemma-4-E4B. `localllm doctor` reads
+your card, your free RAM and your language and shows what you get.
+
 ## The commands you'll use
 
 ```
@@ -63,7 +84,7 @@ per app in [docs/mcp.md](docs/mcp.md).
 
 ## Less RAM, same speed
 
-Same 30-turn chat, RX 9070 XT, 32 GB RAM:
+Same 30-turn chat on our test PC (RX 9070 XT, 32 GB RAM; not a requirement):
 
 | model | llama.cpp defaults | `localllm` | speed |
 |---|---|---|---|

@@ -154,6 +154,15 @@ def fits(key: str, vram_gb: float) -> bool:
     return context_tokens(vram_gb, MODELS[key]) >= MIN_CTX
 
 
+def min_vram_gb() -> float:
+    """The smallest card any catalog model runs on whole, with an 8k context (est., same arithmetic as fits())."""
+    import math
+    from .sizing import DESKTOP_GB, OVERHEAD_GB
+    need = min(DESKTOP_GB + OVERHEAD_GB + m["gb"] + m.get("fixed_cache_gb", 0) + MIN_CTX * m["kv_kb_per_token"] / 2**20
+               for m in MODELS.values())
+    return math.ceil(need * 10) / 10
+
+
 def cpu_moe_layers(key: str, vram_gb: float, ram_free_gb: float) -> int | None:
     """MoE models that don't fit the card whole: how many layers' experts to keep in RAM (llama.cpp --n-cpu-moe)
     so the rest plus an 8k context fit on the GPU. 0 = fits whole; None = not possible on this PC."""

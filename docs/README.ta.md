@@ -22,6 +22,26 @@ localllm
 இயக்கி, chat பக்கத்தைத் திறக்கிறது. OpenAI-compatible API-யையும் `http://127.0.0.1:8080/v1` முகவரியில் பெறுவீர்கள்; அந்த API-யைப் புரிந்துகொள்ளும்
 எந்த app-உம் இதைப் பயன்படுத்தலாம். Offline, private, இலவசம்.
 
+## என் PC-யில் இது ஓடுமா?
+
+குறைந்தது **6 GB VRAM** உள்ள GPU (மிகச் சிறிய model-க்கு ~4.6 GB தேவை, *est.*) மற்றும் **16 GB RAM** தேவை (8 GB
+சோதிக்கப்படவில்லை). 32 GB RAM என்பது எங்கள் சோதனை PC மட்டுமே, அது தேவை அல்ல: chat செய்யும்போது localllm சுமார்
+[2.2-2.4 GB RAM](#llamacpp-ஐ-நீங்களே-இயக்குவதை-விடக்-குறைந்த-ram-02) மட்டுமே பயன்படுத்துகிறது.
+
+| GPU memory | RAM | `localllm` தொடங்குவது (English) | எங்கள் RX 9070 XT-இல் வேகம் |
+|---|---|---|---|
+| 16 GB | 16 GB | gemma-4-26B-A4B, முழுவதும் GPU-வில் | [90 tok/s](../localllm/catalog.py) |
+| 12 GB | 16 GB | gemma-4-26B-A4B, சில experts RAM-இல் | [45 tok/s](how-it-works.md#less-ram-than-running-llamacpp-yourself-02) |
+| 8 GB | 32 GB | gemma-4-26B-A4B, இன்னும் அதிக experts RAM-இல் | [31 tok/s](how-it-works.md#less-ram-than-running-llamacpp-yourself-02) |
+| 8 GB | 16 GB | Qwen3.5-9B | [42 tok/s](benchmarks.md#smaller-cards-and-cpu-only-pcs-38) |
+| 6 GB | 16 GB | Qwen3.5-4B | [78 tok/s](benchmarks.md#smaller-cards-and-cpu-only-pcs-38) |
+| இல்லை | 16 GB | தானாக எதுவும் இல்லை; `localllm doctor --fix` CPU-க்கு Qwen3.5-4B-ஐ அமைக்கலாம் | [12.8 tok/s](benchmarks.md#smaller-cards-and-cpu-only-pcs-38) (20-thread CPU) |
+
+சிறிய cards-க்குத் தேவையான அளவு experts-ஐ RAM-இல் வைத்து, இந்த வேகங்கள் எங்கள் 16 GB card-இல் அளக்கப்பட்டன. பெரும்பாலான
+6-12 GB cards-க்கு memory bandwidth குறைவு, அதனால் அவை மெதுவாக இருக்கும் (*est.*: bandwidth-க்கு ஏற்ற விகிதத்தில்). RAM
+column-இல் பாதி free என்று கருதப்படுகிறது. உங்கள் மொழி தேர்வை மாற்றலாம்; `localllm doctor` உங்கள் card, free RAM, மொழி
+ஆகியவற்றைப் படித்து நீங்கள் பெறுவதைக் காட்டுகிறது.
+
 ```
 localllm chat       # chat right here in the terminal (Thai, Japanese, any language)
 localllm doctor     # what this GPU is good for: model sizes, speed, how much text it can hold
@@ -125,7 +145,7 @@ What it can do here:
 ## llama.cpp-ஐ நீங்களே இயக்குவதை விடக் குறைந்த RAM (0.2)
 
 llama-server-இன் இயல்புநிலைகள், system RAM-இல் 8 GiB வரை prompt cache-ஐயும் 32 conversation checkpoints-ஐயும் வைத்திருக்கின்றன; அதனால் நீங்கள் chat செய்யும்போது RAM தொடர்ந்து வளர்கிறது.
-`localllm` இரண்டையும் உங்கள் PC-க்கு ஏற்ப அளவிடுகிறது. அதே 30-turn chat, RX 9070 XT, 32 GB RAM:
+`localllm` இரண்டையும் உங்கள் PC-க்கு ஏற்ப அளவிடுகிறது. அதே 30-turn chat, எங்கள் சோதனை PC-இல் (RX 9070 XT, 32 GB RAM; இது தேவை அல்ல):
 
 | model | llama.cpp defaults | `localllm` | வேகம் |
 |---|---|---|---|
